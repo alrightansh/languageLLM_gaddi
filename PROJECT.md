@@ -73,3 +73,7 @@ Playwright-core + Chrome (SwiftShader WebGL): landing → intro (all 4 beats) �
 - Native-speaker audio for every word (replace Hindi TTS), varieties map (Chamba/Mandi/Kullu).
 - Ṭākrī script toggle; PWA offline install; leaderboard-free "daily mission" seed.
 - Community contributions of missing words (export from the Black Box vault).
+
+## Deployment
+- Live: https://gaddiverse.alrightansh.com (GitHub Pages from branch `claude/pensive-euler-v8hgd1`, root; switch to `main` after merge).
+- DNS: Cloudflare CNAME `gaddiverse` -> `alrightansh.github.io`, DNS only. `CNAME` file in repo root.
