@@ -111,7 +111,7 @@ export function voiceView(ctx) {
         <button class="btn big" id="micBtn">🎙️ Wake the orb</button>
         <div class="row" style="margin-top:1rem;justify-content:center"><div style="width:200px;height:10px;border-radius:9px;background:var(--wool);overflow:hidden"><i id="lvl" style="display:block;height:100%;width:0;background:linear-gradient(90deg,var(--saffron),var(--terra))"></i></div><b id="hz">—</b></div>
         <canvas id="pitch" class="pitch" style="margin-top:.8rem" aria-label="Pitch trace"></canvas>
-        <p class="muted small">Green dots trace your pitch (melody); the red line is your raw waveform.</p>
+        <p class="muted small">Saffron dots trace your pitch (melody); the cyan line is your raw waveform.</p>
       </div>
       <div class="stack">
         <div class="card">
@@ -199,7 +199,7 @@ export function lensView(ctx) {
     cleanup.push(() => { clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; });
   });
   return `<section class="view stack wide">
-    <div class="card"><div class="row"><div><h1 style="margin:0">Lens 📷</h1><p class="muted" style="margin:.2rem 0 0">Point your camera at the world and see it in Gaddi. Object detection runs on your device; nothing is uploaded.</p></div></div></div>
+    <div class="card"><div class="row"><div><h1 style="margin:0">Scanner</h1><p class="muted" style="margin:.2rem 0 0">Point your camera at the world and see it in Gaddi. Object detection runs on your device; nothing is uploaded.</p></div></div></div>
     <div class="grid g2">
       <div>
         <div class="lens-wrap"><video id="lensVideo" playsinline muted></video><div id="lensOverlay" style="position:absolute;inset:0"></div>

@@ -211,7 +211,7 @@ body[data-state=debrief] .db-in, body[data-state=finale] .fn-in { animation: ris
 #debrief.out, #finale.out { opacity: 0; }
 
 /* ── ship-system panel ── */
-#panel { position: fixed; z-index: 45; top: 0; right: 0; bottom: 0; width: min(1040px, 100vw); display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(7, 9, 24, .9), rgba(7, 9, 24, .84)); backdrop-filter: blur(22px) saturate(1.2); border-left: 1px solid var(--line-2);
+#panel { position: fixed; z-index: 45; top: calc(var(--hud-h) + 4px); right: 0; bottom: 0; border-top: 1px solid var(--line-2); border-top-left-radius: 20px; overflow: hidden; width: min(1040px, 100vw); display: flex; flex-direction: column; background: linear-gradient(180deg, rgba(7, 9, 24, .9), rgba(7, 9, 24, .84)); backdrop-filter: blur(22px) saturate(1.2); border-left: 1px solid var(--line-2);
   transform: translateX(104%); visibility: hidden; transition: transform .7s var(--ease), visibility .7s; box-shadow: -40px 0 80px rgba(0, 0, 0, .5); }
 body.panel #panel { transform: none; visibility: visible; }
 .p-head { display: flex; align-items: baseline; gap: .8rem; padding: 18px clamp(16px, 3vw, 36px) 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -442,7 +442,7 @@ html[data-script=deva] .wtile { font-family: var(--f-deva); }
   .gbtn { height: 50px; }
   .gbtn.transmit { height: 58px; padding: 0 22px; }
   #game .g-abort { bottom: auto; top: calc(var(--hud-h) + 4px); right: 50%; transform: translateX(50%); }
-  #panel { width: 100vw; }
+  #panel { width: 100vw; border-radius: 18px 18px 0 0; }
   #app { padding-bottom: 120px; }
   .p-head small { display: none; }
   #toasts { bottom: 84px; }
