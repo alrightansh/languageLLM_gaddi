@@ -148,9 +148,9 @@ export function dictionaryView(ctx) {
     $$('[data-cat]').forEach(b => b.onclick = () => { cat = b.dataset.cat; $$('[data-cat]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
     $('#dmic').onclick = async ev => {
       if (!sttAvailable()) return toast('Voice search needs Chrome or Edge.', 'bad');
-      ev.currentTarget.classList.add('on');
+      const btn = ev.currentTarget; btn.classList.add('on');
       try { const a = await listen({ lang: store.get('sttLang', 'hi-IN') }); if (a[0]) { $('#dq').value = q = a[0]; draw(); } } catch (err) { toast(err.message, 'bad'); }
-      ev.currentTarget.classList.remove('on');
+      btn.classList.remove('on');
     };
     const numIn = $('#numIn');
     const numDraw = () => { const n = +numIn.value; $('#numOut').innerHTML = n >= 1 && n <= 100000 ? `${G(numberToGaddi(n), { size: 'lg' })} <span class="muted">${n} · ${hindiDigit(n)}</span>` : '<span class="muted">1 – 100,000</span>'; };

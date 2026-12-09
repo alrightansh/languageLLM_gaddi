@@ -96,7 +96,7 @@ export function voiceView(ctx) {
 
     // voice settings
     const vs = $('#voiceSel');
-    const fill = () => { const vv = listVoices(); vs.innerHTML = `<option value="">Automatic (best Hindi voice)</option>` + vv.map(v => `<option ${store.get('voiceName') === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); };
+    const fill = () => { const vv = listVoices(); vs.innerHTML = `<option value="">Automatic (natural female voice)</option>` + vv.map(v => `<option ${store.get('voiceName') === v.name ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); };
     fill(); setTimeout(fill, 800);
     vs.onchange = () => store.set('voiceName', vs.value || null);
     $('#rate').oninput = e => { store.set('rate', +e.target.value); $('#rateV').textContent = (+e.target.value).toFixed(2) + '×'; };
