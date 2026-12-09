@@ -221,7 +221,7 @@ export function createMissions(world, { award }) {
   async function build() {
     const st = stage('build'), O = st.O, aspect = innerWidth / innerHeight;
     const rounds = 5; hud('build', rounds);
-    scaleShip(aspect < 1 ? 0.8 : 0.55);
+    scaleShip(aspect < 1 ? 0.5 : 0.55);
     shipCtl.mode = 'game'; shipCtl.damp = 3; shipCtl.target.copy(O.clone().add(aspect < 1 ? V(0, -9, 0) : V(0, -5.2, 4)));
     const canvas = world.renderer.domElement;
     // Screen-space layout: modules fill the gap between the transmission panel and the rail, so they never hide behind HTML.
@@ -256,7 +256,7 @@ export function createMissions(world, { award }) {
         m.base.set(slotPx * k, slotPx * k * ratio, 1);
       });
       rail.position.copy(at(innerWidth / 2, railPx)); rail.scale.x = availW * k;
-      if (aspect >= 1) shipCtl.target.copy(at(Math.max(70, (innerWidth - availW) / 2 - 40), railPx + 26));
+      shipCtl.target.copy(aspect >= 1 ? at(Math.max(70, (innerWidth - availW) / 2 - 40), railPx + 26) : at(innerWidth - 46, railPx + 44));
     }
     on(window, 'resize', () => requestAnimationFrame(layout));
     const ndc = e => [(e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1];

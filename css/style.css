@@ -107,6 +107,7 @@ body:not([data-state=hub]) #plabels, body:not([data-state=hub]) #hubText, body:n
 body:not([data-state=hub]) #dock { transform: translate(-50%, 20px); }
 body:not([data-state=hub]):not([data-state=finale]) #mnav { opacity: .5; pointer-events: none; }
 body.panel #plabels, body.panel #hubText { opacity: 0; pointer-events: none; }
+body:not([data-state=hub]) :is(#plabels, #hubText, #dock) *, body.panel :is(#plabels, #hubText) * { pointer-events: none !important; }
 #plabels { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
 .plabel { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 14px; border-radius: 14px; background: none; border: 0; color: var(--ink); text-align: center; cursor: pointer; transition: opacity .3s; will-change: transform; }
 .plabel .mono { font-size: .62rem; color: #ffcf8a; font-weight: 600; white-space: nowrap; text-shadow: 0 1px 10px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9); }

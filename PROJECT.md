@@ -65,6 +65,8 @@ Gaddi → EN/HI: morpheme-aware lookup + nearest authentic sentences.
 - Storage keys: `gaddi-boli-v1` (state incl. `missions`, `finaleSeen`, `gfx`, `sound`), IndexedDB `gaddi-voice/clips`.
 - No AI features, no API keys, nothing leaves the device.
 - Commits: no AI co-author trailers (owner preference).
+- Mission HUD is HTML over the canvas. 3D pieces that must stay tappable (build modules, rail) are laid out in screen space: `at(px, py)` in `build()` raycasts a pixel onto the stage plane, so tiles always fill the gap between the `#tx` panel and the controls and re-flow on resize / panel height change.
+- Hub-only overlays (`#plabels`, `#hubText`, `#dock`) get `pointer-events: none` on all descendants outside `hub` state, otherwise invisible labels swallow taps during missions.
 
 ## Performance notes
 - Mobile / ≤4 cores / Settings → Graphics Low: fewer stars, 3 noise octaves, smaller planet meshes, DPR ≤ 1.25, bloom at 35 % resolution.
