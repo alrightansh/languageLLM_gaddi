@@ -130,7 +130,8 @@ export function createGames(world, { award }) {
     const play = async () => {
       await wait(1500);
       for (let r = 0; r < rounds && !done; r++) {
-        const q = round(r); if (!q) break;
+        let q = null; for (let t = 0; t < 5 && !q; t++) q = round(r);
+        if (!q) { R.total = r; break; }
         const n = q.opts.length, seg = 360 / n;
         $('#gSent').innerHTML = `<small>${esc(q.en)}</small><div class="gs-line">${q.words.map((w, i) => i === q.idx ? '<span class="gs-blank">?</span>' : `<span data-say="${esc(plain(w))}">${esc(show(w))}</span>`).join(' ')}</div>`;
         const arc = (a0, a1, r0, r1) => { const p = (a, r) => [Math.sin(a * Math.PI / 180) * r, -Math.cos(a * Math.PI / 180) * r]; const [x0, y0] = p(a0, r1), [x1, y1] = p(a1, r1), [x2, y2] = p(a1, r0), [x3, y3] = p(a0, r0); return `M${x0} ${y0} A${r1} ${r1} 0 0 1 ${x1} ${y1} L${x2} ${y2} A${r0} ${r0} 0 0 0 ${x3} ${y3}Z`; };
@@ -171,7 +172,7 @@ export function createGames(world, { award }) {
     const ok = WORDS.filter(e => { const h = e.hi.split(/[,/;]/)[0].trim(); return h && !/\s/.test(h) && h !== toDeva(plain(e.g)) && /^[a-z]+$/i.test(short(e.en)); });
     return sample(ok, n).map(e => {
       const hi = e.hi.split(/[,/;]/)[0].trim();
-      const other = sample(WORDS.filter(x => x.g !== e.g), 1)[0];
+      const other = sample(WORDS.filter(x => x.g !== e.g && short(x.en).toLowerCase() !== short(e.en).toLowerCase() && x.hi.split(/[,/;]/)[0].trim() !== hi), 1)[0];
       return { e, items: shuffle([{ t: show(e.g), s: sub(e.g), good: true }, { t: hi, s: 'Hindi', good: false }, { t: short(e.en).toLowerCase(), s: 'English', good: false }, { t: show(other.g), s: `= ${short(other.en).toLowerCase()}`, good: false }]) };
     });
   }
