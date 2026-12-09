@@ -278,7 +278,7 @@ function debrief(res) {
   const allDone = KEYS.every(k => m[k] && m[k].done);
   const nextKey = KEYS[(KEYS.indexOf(res.key) + 1) % 3];
   const acc = res.total ? Math.round((res.correct / res.total) * 100) : 0;
-  const title = res.outcome === 'done' ? 'MISSION COMPLETE' : res.outcome === 'failed' ? 'SHIELDS DOWN' : 'MISSION INTERRUPTED';
+  const title = res.outcome === 'done' ? (res.correct ? 'MISSION COMPLETE' : 'FLIGHT LOGGED') : res.outcome === 'failed' ? 'SHIELDS DOWN' : 'MISSION INTERRUPTED';
   $('#debrief').innerHTML = `<div class="db-in">
     <div class="mono db-k">${P.idx} · ${P.name} · DEBRIEF</div>
     <h2 class="db-title">${title}</h2>

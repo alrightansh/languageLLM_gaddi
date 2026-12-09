@@ -78,7 +78,7 @@ export function createMissions(world, { award }) {
     $('#gShields').innerHTML = [0, 1, 2].map(i => `<i class="${i < S.shields ? 'on' : ''}"></i>`).join('');
     $('#gRound').textContent = `${String(Math.min(S.round + 1, S.rounds)).padStart(2, '0')} / ${String(S.rounds).padStart(2, '0')}`;
   }
-  const tx = html => { const el = $('#tx'); if (!el) return; el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in'); el.classList.toggle('compact', S && S.key === 'hear'); };
+  const tx = html => { const el = $('#tx'); if (!el) return; el.classList.remove('in'); void el.offsetWidth; el.innerHTML = html; el.classList.add('in'); el.classList.toggle('compact', !!S && S.key !== 'speak'); };
   const ctl = html => { const el = $('#gctl'); if (el) el.innerHTML = html; };
   function hit() { S.shields--; drawMeta(); sound.no(); world.shake(1.2); document.body.classList.add('hit'); setTimeout(() => document.body.classList.remove('hit'), 350); }
   function good(g, xp, el) { S.correct++; if (g) { S.words.push(g); if (lexOf(g)) srs.add(g); } award(xp, el); }
@@ -221,85 +221,112 @@ export function createMissions(world, { award }) {
   async function build() {
     const st = stage('build'), O = st.O, aspect = innerWidth / innerHeight;
     const rounds = 5; hud('build', rounds);
-    scaleShip(1.1);
+    scaleShip(aspect < 1 ? 0.8 : 0.55);
     shipCtl.mode = 'game'; shipCtl.damp = 3; shipCtl.target.copy(O.clone().add(aspect < 1 ? V(0, -9, 0) : V(0, -5.2, 4)));
-    const halfW = Math.tan(THREE.MathUtils.degToRad(27.5)) * aspect * st.d * 0.86;
-    const cols = aspect < 0.8 ? 2 : aspect < 1.3 ? 3 : 4;
-    const modW = Math.min(3.6, (halfW * 2) / cols * 0.86);
     const canvas = world.renderer.domElement;
-    let mods = [], hovered = null, next = 0, cur = null, railY = O.y - (aspect < 1 ? 7 : 3.9);
-    const top = O.y + (aspect < 1 ? 4 : 1.7);
+    // Screen-space layout: modules fill the gap between the transmission panel and the rail, so they never hide behind HTML.
+    const vcam = world.camera.clone(), ray = new THREE.Raycaster(), ndcV = new THREE.Vector2();
+    const at = (px, py, dz = 0) => {
+      vcam.aspect = innerWidth / innerHeight; vcam.fov = world.cam.fov; vcam.position.copy(st.cam); vcam.lookAt(st.look); vcam.updateProjectionMatrix(); vcam.updateMatrixWorld();
+      ray.setFromCamera(ndcV.set(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), vcam);
+      return ray.ray.intersectPlane(new THREE.Plane(V(0, 0, 1), -(O.z + dz)), V(0, 0, 0)) || O.clone();
+    };
+    const perPx = () => at(innerWidth / 2 + 50, innerHeight / 2).x - at(innerWidth / 2 - 50, innerHeight / 2).x;
+    let mods = [], hovered = null, next = 0, cur = null;
+    const rail = own(new THREE.Mesh(new THREE.PlaneGeometry(1, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1.4, 3), toneMapped: false, transparent: true, opacity: 0.8 })));
+    function layout() {
+      if (!S || !mods.length) return;
+      const tb = $('#tx'), cb = $('#gctl'), k = perPx() / 100, ratio = mods[0].ratio;
+      const top = (tb ? tb.offsetTop + tb.offsetHeight : 200) + 16;
+      const ctlTop = cb && cb.children.length ? Math.min(...[...cb.children].filter(c => c.offsetHeight).map(c => c.getBoundingClientRect().top)) : innerHeight - 90;
+      const railPx = ctlTop - 20, availW = Math.min(innerWidth - 32, 780), n = cur.words.length;
+      const slotPx = Math.min(130, availW / n * 0.94), slotH = slotPx * ratio;
+      const free = mods.filter(m => !m.placed && !m.gone), cols = aspect < 0.8 ? 2 : aspect < 1.3 ? 3 : 4;
+      const rows = Math.max(1, Math.ceil(free.length / cols)), areaH = railPx - slotH - 22 - top;
+      let modPx = Math.min(150, availW / cols * 0.88);
+      if (rows * modPx * ratio * 1.16 > areaH) modPx = Math.max(56, areaH / rows / ratio / 1.16);
+      const rowH = modPx * ratio * 1.16, y0 = top + Math.max(0, (areaH - rows * rowH) / 2) + rowH / 2;
+      free.forEach((m, i) => {
+        const r = Math.floor(i / cols), inRow = Math.min(cols, free.length - r * cols), c = i % cols;
+        m.home.copy(at(innerWidth / 2 + (c - (inRow - 1) / 2) * (availW / cols), y0 + r * rowH, m.dz));
+        m.base.set(modPx * k, modPx * k * ratio, 1);
+      });
+      mods.filter(m => m.placed).forEach(m => {
+        m.home.copy(at(innerWidth / 2 + (m.slot - (n - 1) / 2) * slotPx * 1.04, railPx - slotH / 2 - 6, 0.3));
+        m.base.set(slotPx * k, slotPx * k * ratio, 1);
+      });
+      rail.position.copy(at(innerWidth / 2, railPx)); rail.scale.x = availW * k;
+      if (aspect >= 1) shipCtl.target.copy(at(Math.max(70, (innerWidth - availW) / 2 - 40), railPx + 26));
+    }
+    on(window, 'resize', () => requestAnimationFrame(layout));
     const ndc = e => [(e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1];
-    const pickMod = e => { const h = world.pick(...ndc(e), mods.filter(m => !m.placed).map(m => m.s)); return h && mods.find(m => m.s === h.object); };
+    const pickMod = e => { const h = world.pick(...ndc(e), mods.filter(m => !m.placed && !m.gone).map(m => m.s)); return h && mods.find(m => m.s === h.object); };
     on(canvas, 'pointermove', e => { const m = pickMod(e); if (m !== hovered) { hovered = m; if (m) sound.hover(); document.body.classList.toggle('hovering', !!m); } });
     let clickRes = null;
     on(canvas, 'click', e => { const m = pickMod(e); if (m && clickRes) clickRes(m); });
     on(window, 'keydown', e => { if (e.key === 'h' || e.key === 'H') hint(); });
     const hint = () => { const m = mods.find(m => !m.placed && plain(m.g) === plain(cur.words[next])); if (m) { m.hint = 2.2; S.hints++; sound.hover(); } };
     frame((dt, time) => {
+      const a = 1 - Math.exp(-dt * 7);
       mods.forEach((m, i) => {
-        if (m.placed || m.flying) return;
-        m.s.position.y = m.home.y + Math.sin(time * 1.3 + i) * 0.18;
-        m.s.position.x = m.home.x + Math.cos(time * 0.9 + i * 2) * 0.08;
-        const k = (m === hovered ? 1.12 : 1) * (m.hint > 0 ? 1 + Math.sin(time * 12) * 0.08 : 1);
-        m.s.scale.set(m.base.x * k, m.base.y * k, 1);
+        if (m.flying) return;
+        if (m.gone) { m.s.material.opacity = Math.max(0, m.s.material.opacity - dt * 2.5); m.s.position.z -= dt * 6; return; }
+        m.pos.lerp(m.home, a);
+        const bob = m.placed ? 0 : 1;
+        m.s.position.set(m.pos.x + Math.cos(time * 0.9 + i * 2) * 0.06 * bob, m.pos.y + Math.sin(time * 1.3 + i) * 0.12 * bob, m.pos.z);
+        const kk = (m === hovered && !m.placed ? 1.1 : 1) * (m.hint > 0 ? 1 + Math.sin(time * 12) * 0.08 : 1);
+        m.sc.lerp(m.base, a);
+        m.s.scale.set(m.sc.x * kk, m.sc.y * kk, 1);
         if (m.hint > 0) m.hint -= dt;
         if (m.red > 0) { m.red -= dt; m.s.material.color.setRGB(1, 0.35, 0.3); m.s.position.x += Math.sin(time * 60) * 0.06; } else m.s.material.color.setRGB(1, 1, 1);
       });
     });
-    const rail = own(new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2.1, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1.4, 3), toneMapped: false, transparent: true, opacity: 0.8 })));
-    rail.position.set(O.x, railY - 0.95, O.z);
     for (S.round = 0; S.round < rounds && S.shields > 0; S.round++) {
       check(); drawMeta();
       cur = S.round < 4 ? forgeRound(S.round) : realRound(); S.cur = cur;
       next = 0; S.next = 0;
       tx(`<div class="mono tx-k">ASSEMBLE IN GADDI · ${cur.forged ? 'RULE ' + String(S.round + 1).padStart(2, '0') : 'AUTHENTIC SENTENCE'}</div>
-        <div class="tx-en">${esc(cur.en)}</div><div class="tx-sub deva">${esc(cur.hi)}</div>
-        <div class="assembly" id="asm">${cur.words.map(() => '<i></i>').join('')}</div>`);
+        <div class="tx-en">${esc(cur.en)}</div><div class="tx-sub deva">${esc(cur.hi)}</div>`);
       ctl(`<button class="gbtn wide" id="bHint" data-hover>💡 Hint <kbd>H</kbd></button><p class="g-hint mono">CLICK THE MODULES IN GADDI ORDER · VERB COMES LAST</p>`);
       $('#bHint').onclick = hint;
       // spawn modules
       const all = shuffle([...cur.words.map(g => ({ g, real: true })), ...cur.dis.map(g => ({ g, real: false }))]);
-      const rows = Math.ceil(all.length / cols);
-      mods = all.map((w, i) => {
-        const s = own(moduleSprite(w.g, modW));
-        const c = i % cols, r = Math.floor(i / cols);
-        const x = O.x + (c - (cols - 1) / 2) * (halfW * 2 / cols) + (Math.random() - 0.5) * 0.4;
-        const y = top - r * (s.scale.y * 1.18);
-        const home = V(x, y, O.z + (Math.random() - 0.5) * 1.5);
-        s.position.copy(home).add(V(0, 0, -30)); s.material.opacity = 0;
-        const m = { ...w, s, home, base: s.scale.clone(), placed: false, flying: true, hint: 0, red: 0 };
+      mods = all.map(w => {
+        const s = own(moduleSprite(w.g, 1));
+        s.material.opacity = 0; s.position.copy(O).add(V(0, 0, -30));
+        const m = { ...w, s, ratio: s.scale.y / s.scale.x, dz: (Math.random() - 0.5) * 0.8, home: O.clone(), pos: O.clone(), base: s.scale.clone(), sc: s.scale.clone(), placed: false, gone: false, flying: true, hint: 0, red: 0, slot: -1 };
         s.userData.mod = m;
-        world.tween(0.9 + i * 0.06, k => { s.position.lerpVectors(home.clone().add(V(0, 0, -30)), home, k); s.material.opacity = k; }, 'out').then(() => { m.flying = false; });
         return m;
+      });
+      layout();
+      mods.forEach((m, i) => {
+        const home = m.home.clone(), from = home.clone().add(V(0, 0, -30));
+        m.sc.copy(m.base); m.s.scale.copy(m.base);
+        world.tween(0.9 + i * 0.06, k => { m.s.position.lerpVectors(from, home, k); m.s.material.opacity = k; }, 'out').then(() => { m.pos.copy(m.s.position); m.flying = false; });
       });
       sound.whoosh(1, false);
       while (next < cur.words.length) {
         const m = await new Promise((res, rej) => { clickRes = res; abortResolve = rej; });
         clickRes = null; abortResolve = null; check();
         if (plain(m.g) === plain(cur.words[next])) {
-          m.placed = true; sound.click();
-          const n = cur.words.length, slotW = Math.min(modW * 0.62, (halfW * 2) / n * 0.95);
-          const to = V(O.x + (next - (n - 1) / 2) * slotW * 1.02, railY, O.z + 0.5);
-          const from = m.s.position.clone(), s0 = m.s.scale.clone(), s1 = m.base.clone().multiplyScalar(slotW / m.base.x);
-          world.tween(0.45, k => { m.s.position.lerpVectors(from, to, k); m.s.scale.lerpVectors(s0, s1, k); }, 'out');
-          const slot = $$('#asm i')[next]; if (slot) { slot.innerHTML = G(m.g, { sub: false, say: false }); slot.classList.add('on'); }
-          next++; S.next = next;
+          m.placed = true; m.slot = next; m.flying = false; m.pos.copy(m.s.position); sound.click();
+          next++; S.next = next; layout();
         } else {
           m.red = 0.5; hit(); S.mistakes++;
           const inSentence = cur.words.some(w => plain(w) === plain(m.g));
           tx(`<div class="mono tx-k bad">✕ ${inSentence ? 'RIGHT WORD, WRONG PLACE' : 'THAT FORM DOES NOT FIT'}</div>
             <div class="tx-en">${esc(cur.en)}</div>
-            <p class="tx-note">${inSentence ? 'Gaddi is <b>SOV</b>: subject first, then object, and the verb with its auxiliary at the very end.' : (cur.notes[0] || 'Check tense, gender agreement and the case of the subject.')}</p>
-            <div class="assembly" id="asm">${cur.words.map((w, i) => i < next ? `<i class="on">${G(w, { sub: false, say: false })}</i>` : '<i></i>').join('')}</div>`);
+            <p class="tx-note">${inSentence ? 'Gaddi is <b>SOV</b>: subject first, then object, and the verb with its auxiliary at the very end.' : (cur.notes[0] || 'Check tense, gender agreement and the case of the subject.')}</p>`);
+          layout();
           if (S.shields <= 0) break;
         }
       }
       if (S.shields <= 0) break;
-      // solved
+      // solved: decoys dissolve, sentence stays on the rail
+      mods.forEach(m => { if (!m.placed) m.gone = true; });
       S.total++; good(null, Math.max(4, 12 - S.hints * 2), null); S.hints = 0;
       cur.words.forEach(w => { const g = plain(w).split(' ')[0]; if (lexOf(g)) { srs.add(g); S.words.push(g); } });
-      sound.ok(); world.burst(O.clone().add(V(0, -4, 0)), '#a8b6ff', 160, 9);
+      sound.ok(); world.burst(rail.position.clone(), '#a8b6ff', 160, 9);
       rail.material.color.setRGB(3, 2.4, 0.8);
       speakGaddi(plain(cur.ipa));
       tx(`<div class="mono tx-k ok">✓ SENTENCE LOCKED</div>${G(cur.ipa, { size: 'lg' })}
@@ -307,6 +334,7 @@ export function createMissions(world, { award }) {
         <div class="tx-sub">${esc(cur.en)} · <span class="deva">${esc(cur.hi)}</span></div>
         ${cur.notes.length ? `<p class="tx-note">${cur.notes[0]}</p>` : ''}`);
       ctl(`<button class="gbtn wide primary" id="bNext" data-hover>${S.round + 1 < rounds ? 'Next transmission ▶' : 'Complete mission ▶'} <kbd>↵</kbd></button>`);
+      layout();
       await new Promise((res, rej) => {
         abortResolve = rej;
         $('#bNext').onclick = () => res();
