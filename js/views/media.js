@@ -5,7 +5,6 @@ import { G, esc, toast, sample, $, $$ } from '../ui.js';
 import { speakGaddi, listen, sttAvailable, pronunciationScore, startMic, stopMic, micLevels, recorder, listVoices } from '../speech.js';
 import { findByEnglish } from '../translate.js';
 import { srs, vault, store } from '../store.js';
-import * as ai from '../ai.js';
 
 let cleanup = [];
 export function leaveMedia() { cleanup.forEach(f => { try { f(); } catch { /* ignore */ } }); cleanup = []; }
@@ -26,11 +25,11 @@ export function voiceView(ctx) {
       if (L) {
         trace.push(L.pitch && L.rms > 0.02 ? L.pitch : 0); if (trace.length > 220) trace.shift();
         // waveform
-        g.strokeStyle = 'rgba(196,87,46,.35)'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath();
+        g.strokeStyle = 'rgba(110,242,255,.4)'; g.lineWidth = 1.5 * devicePixelRatio; g.beginPath();
         for (let i = 0; i < L.time.length; i += 4) { const x = (i / L.time.length) * w, y = h / 2 + ((L.time[i] - 128) / 128) * h * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); }
         g.stroke();
         // pitch dots
-        g.fillStyle = '#2f5d46';
+        g.fillStyle = '#ffb347';
         trace.forEach((p, i) => { if (!p) return; const x = (i / 220) * w, y = h - ((Math.min(400, p) - 70) / 330) * h; g.beginPath(); g.arc(x, y, 2.6 * devicePixelRatio, 0, 6.3); g.fill(); });
         $('#lvl').style.width = Math.min(100, L.rms * 400) + '%';
         $('#hz').textContent = L.pitch && L.rms > 0.02 ? Math.round(L.pitch) + ' Hz' : '—';
@@ -160,7 +159,7 @@ export function lensView(ctx) {
           try {
             await loadScript('vendor/tf.min.js'); await loadScript('vendor/coco-ssd.min.js');
             model = await window.cocoSsd.load({ base: 'lite_mobilenet_v2' });
-          } catch (e) { $('#lensStatus').textContent = 'Object finder unavailable offline. Use “Ask Guru” to name things with AI.'; return; }
+          } catch (e) { $('#lensStatus').textContent = 'Object finder unavailable offline (it downloads its model once). Try again when online.'; return; }
         }
         $('#lensStatus').textContent = 'Point at everyday things: people, a cup, a book, a dog, a chair, fruit…';
         loop();
@@ -186,37 +185,30 @@ export function lensView(ctx) {
       }).join('');
     };
     const drawSeen = () => {
-      $('#lensSeen').innerHTML = [...seen.values()].map(e => `<div class="wcard">${G(e.g)}<div class="mean">${esc(e.en)} · <span class="deva">${esc(e.hi)}</span></div><button class="btn ghost sm" data-add="${esc(e.g)}" style="margin-top:.4rem">🐑 Add</button></div>`).join('');
-      $$('[data-add]').forEach(b => b.onclick = () => { srs.add(b.dataset.add); toast('Added to your flock', 'good'); ctx.award(2, b); });
+      $('#lensSeen').innerHTML = [...seen.values()].map(e => `<div class="wcard">${G(e.g)}<div class="mean">${esc(e.en)} · <span class="deva">${esc(e.hi)}</span></div><button class="btn ghost sm" data-add="${esc(e.g)}" style="margin-top:.4rem">✦ Rescue</button></div>`).join('');
+      $$('[data-add]').forEach(b => b.onclick = () => { srs.add(b.dataset.add); toast('Rescued into your star chart ✦', 'good'); ctx.award(2, b); });
     };
     $('#lensStart').onclick = start;
     $('#lensFlip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; start(); };
-    $('#lensAsk').onclick = async () => {
-      if (!ai.hasKey()) { toast('Add your API key in Guru to use AI scene naming.'); location.hash = '#/guru'; return; }
-      if (!stream) return toast('Start the camera first.');
-      const c = document.createElement('canvas'); const sc = Math.min(1, 1024 / video.videoWidth);
-      c.width = video.videoWidth * sc; c.height = video.videoHeight * sc; c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
-      const box = $('#lensAI'); box.hidden = false; box.innerHTML = '<div class="row"><div class="spinner"></div> Guru is looking…</div>';
-      try {
-        const r = await ai.describeScene(c.toDataURL('image/jpeg', 0.8));
-        box.innerHTML = `<h3>🪔 Guru sees</h3><div class="wordrow">${r.items.map(i => `<div class="wcard">${G(i.gaddi_ipa)}<div class="mean">${esc(i.english)} · <span class="deva">${esc(i.hindi)}</span>${i.in_lexicon ? '' : ' · <i>inferred</i>'}</div></div>`).join('')}</div>
-          <div class="ex" style="margin-top:1rem">${G(r.sentence_ipa, { size: 'lg' })}<div class="tr">${esc(r.sentence_english)}</div></div>`;
-      } catch (e) { box.innerHTML = `<p class="unk">${esc(e.message)}</p>`; }
+    let frozen = false;
+    $('#lensFreeze').onclick = e => {
+      if (!stream) return toast('Start the scanner first.');
+      frozen = !frozen; e.currentTarget.textContent = frozen ? '▶ Resume' : '⏸ Freeze frame';
+      if (frozen) { video.pause(); clearTimeout(timer); } else { video.play(); loop(); }
     };
     cleanup.push(() => { clearTimeout(timer); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; });
   });
   return `<section class="view stack wide">
-    <div class="card"><div class="row"><div><h1 style="margin:0">Lens 📷</h1><p class="muted" style="margin:.2rem 0 0">Point your camera at the world and see it in Gaddi. Object detection runs on your device; nothing is uploaded unless you ask Guru.</p></div></div></div>
+    <div class="card"><div class="row"><div><h1 style="margin:0">Lens 📷</h1><p class="muted" style="margin:.2rem 0 0">Point your camera at the world and see it in Gaddi. Object detection runs on your device; nothing is uploaded.</p></div></div></div>
     <div class="grid g2">
       <div>
         <div class="lens-wrap"><video id="lensVideo" playsinline muted></video><div id="lensOverlay" style="position:absolute;inset:0"></div>
-          <div class="ph" id="lensPh"><div><div style="font-size:3rem">📷</div><p>Your camera, your valley.</p><button class="btn big" id="lensStartPh" onclick="document.getElementById('lensStart').click()">Start camera</button></div></div></div>
-        <div class="row" style="margin-top:.8rem"><button class="btn" id="lensStart">▶ Start camera</button><button class="btn ghost" id="lensFlip">🔄 Flip</button><button class="btn alt" id="lensAsk">🪔 Ask Guru about this scene</button></div>
+          <div class="ph" id="lensPh"><div><div style="font-size:3rem">📷</div><p>Scan the world. Name it in Gaddi.</p><button class="btn big" id="lensStartPh" onclick="document.getElementById('lensStart').click()">Start camera</button></div></div></div>
+        <div class="row" style="margin-top:.8rem"><button class="btn" id="lensStart">▶ Start camera</button><button class="btn ghost" id="lensFlip">🔄 Flip</button><button class="btn alt" id="lensFreeze">⏸ Freeze frame</button></div>
         <p class="muted small" id="lensStatus"></p>
       </div>
       <div class="stack">
         <div class="card"><h3>Words you’ve spotted</h3><div class="wordrow" id="lensSeen"><p class="muted">Found words appear here.</p></div></div>
-        <div class="card" id="lensAI" hidden></div>
       </div>
     </div>
   </section>`;

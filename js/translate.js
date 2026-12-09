@@ -4,7 +4,7 @@
 //   2. grammar – a simple clause is parsed (subject, object, verb, tense, negation, question)
 //                and regenerated with the Sentence Forge rules (ergativity, agreement, SOV).
 //   3. gloss   – word-by-word lookup in SOV order, unknown words flagged.
-// It is a learning aid built on a ~460-word lexicon; the AI Guru handles free text.
+// It is a learning aid built on a ~460-word lexicon; unknown words are flagged for the learner.
 
 import { LEXICON } from './data/lexicon.js';
 import { SENTENCES, plain } from './data/sentences.js';

@@ -1,4 +1,4 @@
-// Practice: spaced-repetition flashcards (your flock), listening drill and speaking drill.
+// Practice: spaced-repetition flashcards (your star chart), listening drill and speaking drill.
 import { LEXICON } from '../data/lexicon.js';
 import { G, esc, shuffle, sample, toast, $, $$ } from '../ui.js';
 import { speakGaddi, listen, sttAvailable, pronunciationScore } from '../speech.js';
@@ -16,16 +16,16 @@ export function practiceView(ctx) {
       const box = $('#pbox');
       if (m === 'cards') cards(ctx, box); else if (m === 'listen') listenDrill(ctx, box); else speakDrill(ctx, box);
     });
-    $('#seed') && ($('#seed').onclick = () => { srs.addMany(STARTER.filter(w => wordInfo(w))); toast('12 starter words joined your flock 🐑', 'good'); ctx.go(); });
+    $('#seed') && ($('#seed').onclick = () => { srs.addMany(STARTER.filter(w => wordInfo(w))); toast('12 starter words became stars ✦', 'good'); ctx.go(); });
     cards(ctx, $('#pbox'));
   });
   return `<section class="view stack">
     <div class="card">
-      <div class="row"><div><h1>Your flock</h1><p class="muted">Every word you learn becomes a sheep in the valley. Review them when they wander back (spaced repetition), and they’ll stay with you.</p></div>
+      <div class="row"><div><h1>Training · star chart</h1><p class="muted">Every word you rescue becomes a star. Review stars when they start to fade (spaced repetition), and they’ll stay with you.</p></div>
         <div class="spacer"></div>
         <div class="row"><div class="ring" style="--p:${total ? Math.round((mastered / total) * 100) : 0}"><span>${mastered}<br><small>mastered</small></span></div>
-        <div><div class="stat">🐑 ${total} words</div><div class="stat" style="margin-top:6px">⏰ ${due.length} due</div></div></div></div>
-      ${total === 0 ? `<div class="tip">Your flock is empty. Finish a lesson, add words from the dictionary, or <button class="btn sm" id="seed">add 12 starter words</button></div>` : ''}
+        <div><div class="stat">✦ ${total} stars</div><div class="stat" style="margin-top:6px">⏰ ${due.length} due</div></div></div></div>
+      ${total === 0 ? `<div class="tip">Your star chart is empty. Finish a lesson, add words from the dictionary, or <button class="btn sm" id="seed">add 12 starter words</button></div>` : ''}
       <div class="seg" style="margin-top:.8rem"><button class="on" data-mode="cards">🃏 Flashcards</button><button data-mode="listen">👂 Listening</button><button data-mode="speak">🗣️ Speaking</button></div>
     </div>
     <div class="card" id="pbox"></div>
@@ -44,7 +44,7 @@ function cards(ctx, box) {
   let i = 0, dir = 'g2m';
   const draw = () => {
     if (i >= queue.length) {
-      box.innerHTML = `<div class="center"><div style="font-size:3.5rem">🌄</div><h2>All caught up!</h2><p class="muted">${fresh ? 'That was a free round.' : 'Your flock is safely home.'} Come back later for the next review.</p>
+      box.innerHTML = `<div class="center"><div style="font-size:3.5rem">🌌</div><h2>All caught up!</h2><p class="muted">${fresh ? 'That was a free round.' : 'Every star is shining.'} Come back later for the next review.</p>
         <button class="btn" id="more">Another free round</button></div>`;
       $('#more', box).onclick = () => { queue = sample(pool(), 10); i = 0; draw(); };
       return;
@@ -67,7 +67,6 @@ function cards(ctx, box) {
       const q = +b.dataset.q;
       srs.add(e.g); srs.grade(e.g, q);
       if (q >= 4) ctx.award(3, b);
-      ctx.world && ctx.world.setFlock(6 + srs.mastered() * 2);
       i++; draw();
     });
     flash.focus();

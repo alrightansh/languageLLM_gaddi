@@ -8,7 +8,6 @@ import { G, gi, esc, toast, modal, $, $$ } from '../ui.js';
 import { speakGaddi, speakText, listen, sttAvailable } from '../speech.js';
 import { ipaKey } from '../translit.js';
 import { srs, store } from '../store.js';
-import * as ai from '../ai.js';
 import { exampleHTML } from './learn.js';
 
 const LANGS = [['auto', 'Auto'], ['en', 'English'], ['hi', 'हिन्दी'], ['pahadi', 'पहाड़ी'], ['gaddi', 'Gaddi → EN/HI']];
@@ -25,9 +24,8 @@ export function translateView(ctx) {
       $('#trOut').innerHTML = r ? resultHTML(r) : '<p class="muted">Type or speak something in English, Hindi or Pahadi.</p>';
       $('#detected').textContent = r && from === 'auto' ? `Detected: ${({ en: 'English', hi: 'Hindi', pahadi: 'Pahadi', gaddi: 'Gaddi' })[r.lang]}` : '';
       const add = $('#addFlock');
-      if (add) add.onclick = () => { const ws = (r.ipa || '').split(/\s+/).map(w => w.split('-')[0]).filter(w => LEXICON.some(e => e.g === w)); srs.addMany(ws); toast(`${ws.length} words added to your flock 🐑`, 'good'); };
+      if (add) add.onclick = () => { const ws = (r.ipa || '').split(/\s+/).map(w => w.split('-')[0]).filter(w => LEXICON.some(e => e.g === w)); srs.addMany(ws); toast(`${ws.length} words rescued into your star chart 🐑`, 'good'); };
       const sp = $('#speakOut'); if (sp) sp.onclick = () => speakGaddi(r.plain);
-      const ask = $('#askAI'); if (ask) ask.onclick = () => aiTranslate(inp.value, r.lang);
     };
     let t; inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 250); };
     $$('[data-from]').forEach(b => b.onclick = () => { from = b.dataset.from; store.set('trFrom', from); $$('[data-from]').forEach(x => x.classList.toggle('on', x === b)); run(); });
@@ -62,7 +60,6 @@ export function translateView(ctx) {
       <div class="row" style="margin-top:.8rem"><span class="muted small">Try:</span>${SAMPLES.map(s => `<span class="chip" data-sample="${esc(s)}">${esc(s)}</span>`).join('')}</div>
     </div>
     <div class="card tr-out" id="trOut"></div>
-    <div class="card" id="aiOut" hidden></div>
   </section>`;
 }
 
@@ -76,26 +73,14 @@ function resultHTML(r) {
   const badge = { high: 'Authentic sentence', medium: 'Rule-based', low: 'Rough gloss' }[r.confidence];
   const gloss = Array.isArray(r.gloss) ? r.gloss : null;
   return `<div class="row"><h3 style="margin:0">Gaddi</h3><span class="badge ${r.confidence}">${badge}</span><span class="spacer"></span>
-      <button class="btn gold sm" id="speakOut">🔊 Speak</button><button class="btn ghost sm" id="addFlock">🐑 Add words</button>${ai.hasKey() ? '<button class="btn alt sm" id="askAI">🪔 Ask Guru</button>' : ''}</div>
+      <button class="btn gold sm" id="speakOut">🔊 Speak</button><button class="btn ghost sm" id="addFlock">✦ Rescue words</button></div>
     <div style="margin:.8rem 0 .4rem">${G(r.ipa)}</div>
     ${gloss ? `<div class="gloss">${gloss.map(w => `<span><b>${esc(w.g)}</b><em>${esc(w.gl)}</em></span>`).join('')}</div>` : typeof r.gloss === 'string' ? `<div class="gloss"><span><em>${esc(r.gloss)}</em></span></div>` : ''}
     ${r.back ? `<p class="muted small" style="margin-top:.8rem">Back-translation: “${esc(r.back.en)}” · <span class="deva">${esc(r.back.hi)}</span></p>` : ''}
     ${r.source ? `<p class="muted small">📗 ${esc(r.source.en)} — <i>A Grammar of Gaddi</i> (UCL Press 2026)</p>` : ''}
-    ${r.unknown && r.unknown.length ? `<p class="small">Not in the dictionary yet: ${r.unknown.map(u => `<span class="unk">${esc(u)}</span>`).join(', ')} ${ai.hasKey() ? '' : '· add an API key in <a href="#/guru">Guru</a> for AI help'}</p>` : ''}
+    ${r.unknown && r.unknown.length ? `<p class="small">Not in the dictionary yet: ${r.unknown.map(u => `<span class="unk">${esc(u)}</span>`).join(', ')}</p>` : ''}
     ${r.notes && r.notes.length ? `<details ${r.method !== 'corpus' ? 'open' : ''}><summary><b>Why it looks like this</b></summary><ul class="notes">${r.notes.map(n => `<li>${n}</li>`).join('')}</ul></details>` : ''}
     ${r.matches && r.matches.length && r.method !== 'corpus' ? `<details><summary><b>Similar authentic sentences</b></summary>${r.matches.map(m => exampleHTML(m.s)).join('')}</details>` : ''}`;
-}
-
-async function aiTranslate(text, lang) {
-  const box = $('#aiOut'); box.hidden = false;
-  box.innerHTML = `<div class="row"><div class="spinner"></div><span>Guru is thinking about the best Gaddi…</span></div>`;
-  try {
-    const r = await ai.aiTranslate(text, lang);
-    box.innerHTML = `<div class="row"><h3 style="margin:0">🪔 Guru’s translation</h3><span class="badge ${r.confidence === 'attested' ? 'high' : r.confidence === 'rule-based' ? 'medium' : 'low'}">${esc(r.confidence)}</span></div>
-      <div style="margin:.8rem 0">${G(r.gaddi_ipa)}</div>
-      <div class="gloss">${r.word_gloss.map(w => `<span><b>${esc(w.gaddi)}</b>${esc(w.meaning)}</span>`).join('')}</div>
-      <p style="margin-top:.8rem">${esc(r.english)} · <span class="deva">${esc(r.hindi)}</span></p><p class="muted small">${esc(r.notes)}</p>`;
-  } catch (e) { box.innerHTML = `<p class="unk">${esc(e.message)}</p>`; }
 }
 
 // ───────── Sentence Forge ─────────
@@ -195,10 +180,10 @@ function detail(ctx, g) {
     <h2 class="center" style="margin-top:.6rem">${esc(e.en)}</h2><p class="center deva" style="font-size:1.3rem">${esc(e.hi)}</p>
     <div class="row" style="justify-content:center">${e.pos ? `<span class="badge">${esc(e.pos)}</span>` : ''}${e.gen ? `<span class="badge">${e.gen === 'f' ? 'feminine' : 'masculine'}</span>` : ''}<span class="badge">${esc((CATEGORIES[e.cat] || {}).en || e.cat)}</span><span class="badge" title="Source in A Grammar of Gaddi">📗 ${esc(e.src)}</span></div>
     ${e.note ? `<p class="tip" style="margin-top:1rem">${esc(e.note)}</p>` : ''}
-    <div class="row" style="justify-content:center;margin:1rem 0"><button class="btn gold" id="mSay">🔊 Hear</button><button class="btn ghost" id="mSlow">🐢 Slowly</button><button class="btn alt" id="mAdd">🐑 Add to flock</button></div>
+    <div class="row" style="justify-content:center;margin:1rem 0"><button class="btn gold" id="mSay">🔊 Hear</button><button class="btn ghost" id="mSlow">🐢 Slowly</button><button class="btn alt" id="mAdd">✦ Rescue word</button></div>
     ${ex.length ? `<h3>In sentences</h3>${ex.map(s => exampleHTML(s)).join('')}` : ''}`);
   $('#mSay', m.el).onclick = () => speakGaddi(e.g);
   $('#mSlow', m.el).onclick = () => speakGaddi(e.g, { rate: 0.5 });
-  $('#mAdd', m.el).onclick = () => { srs.add(e.g); toast('Added to your flock 🐑', 'good'); };
+  $('#mAdd', m.el).onclick = () => { srs.add(e.g); toast('Rescued into your star chart ✦', 'good'); };
   speakGaddi(e.g);
 }

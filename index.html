@@ -3,47 +3,94 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Gaddi Boli · गद्दी बोली — learn the Gaddi language</title>
-  <meta name="description" content="Learn Gaddi, the endangered language of the Gaddi shepherds of Himachal Pradesh: lessons from beginner to expert, voice practice, translation from Hindi, English and Pahadi, a camera word lens and an AI tutor.">
-  <meta name="theme-color" content="#c4572e">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐑</text></svg>">
+  <title>GADDIVERSE · गद्दीवर्स — speak the unspoken</title>
+  <meta name="description" content="Pilot a spindle-ship across three worlds to rescue Gaddi, an endangered language of the Himalaya. Hear, build and speak it in WebGL mini-games, with a translator from Hindi, English and Pahadi, lessons to expert level, voice and camera.">
+  <meta name="theme-color" content="#05060f">
+  <meta property="og:title" content="GADDIVERSE — speak the unspoken">
+  <meta property="og:description" content="An interactive voyage to learn Gaddi, an endangered Himalayan language.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='30' fill='none' stroke='%23ffb347' stroke-width='8'/><circle cx='50' cy='50' r='9' fill='%236ef2ff'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Gentium+Book+Plus:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Gentium+Book+Plus:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
 </head>
-<body>
-  <canvas id="world" aria-hidden="true"></canvas>
-  <div id="veil" aria-hidden="true"></div>
+<body data-state="loading">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="grain" aria-hidden="true"></div>
+  <div id="hitflash" aria-hidden="true"></div>
 
-  <header class="top">
-    <a class="brand" href="#/" aria-label="Gaddi Boli home">
-      <span class="logo" aria-hidden="true">🐑</span>
-      <span class="brand-text"><b>Gaddi Boli</b><small>गद्दी बोली</small></span>
+  <!-- loader -->
+  <section id="loader" aria-live="polite">
+    <div class="ld-top mono"><span>GADDIVERSE</span><span>गद्दीवर्स</span></div>
+    <div class="ld-mid">
+      <div class="ld-pct mono" id="ldPct">000</div>
+      <div class="ld-line mono" id="ldLine">Spinning up TAKLI-1…</div>
+      <div class="ld-bar"><i id="ldBar"></i></div>
+    </div>
+    <p class="ld-fact" id="ldFact"></p>
+  </section>
+
+  <!-- intro -->
+  <section id="intro">
+    <div class="in-k mono">A VOYAGE TO RESCUE AN ENDANGERED LANGUAGE</div>
+    <h1 class="in-title">GADDI<span>VERSE</span></h1>
+    <div class="in-deva deva">गद्दीवर्स · बोली बचाओ</div>
+    <p class="in-p">Gaddi, the language of the shepherds of the Dhauladhar, is listed by UNESCO as endangered. Pilot <b>TAKLI-1</b>, a ship shaped like a shepherd’s spindle, across three worlds. Hear it. Build it. Speak it. Carry every word home.</p>
+    <div class="in-cta">
+      <button class="cta" id="enterSound" data-hover>Enter with sound</button>
+      <button class="cta ghost" id="enterSilent" data-hover>Enter in silence</button>
+    </div>
+    <p class="in-foot mono">BEST WITH HEADPHONES · MICROPHONE &amp; CAMERA OPTIONAL · NOTHING LEAVES YOUR DEVICE</p>
+  </section>
+
+  <!-- HUD -->
+  <header id="hud">
+    <a href="#/" class="brand" id="brand" aria-label="GADDIVERSE, back to orbit" data-hover>
+      <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2.5"/><ellipse cx="20" cy="20" rx="19" ry="5" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".6" transform="rotate(-20 20 20)"/><circle cx="20" cy="20" r="3.5" fill="#6ef2ff"/></svg>
+      <span>GADDIVERSE</span>
     </a>
-    <div class="stats" id="stats"></div>
-    <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙️</button>
+    <nav id="mnav" aria-label="Missions">
+      <button data-m="hear" data-hover><span class="mono">01</span><b>HEAR EVERY WORD</b></button>
+      <i class="mline"></i>
+      <button data-m="build" data-hover><span class="mono">02</span><b>KNOW EVERY RULE</b></button>
+      <i class="mline"></i>
+      <button data-m="speak" data-hover><span class="mono">03</span><b>SPEAK THE UNSPOKEN</b></button>
+      <button id="mnavFinale" class="fin" data-hover title="Finale">✦</button>
+    </nav>
+    <div class="hud-r">
+      <div class="stats" id="stats"></div>
+      <button class="hbtn" id="soundBtn" aria-label="Sound" aria-pressed="true" title="Sound" data-hover><i></i><i></i><i></i><i></i></button>
+      <button class="hbtn" id="settingsBtn" aria-label="Settings" title="Settings" data-hover>⚙</button>
+    </div>
   </header>
 
-  <nav class="nav" id="nav" aria-label="Main">
-    <a href="#/" data-r="home"><i>🏡</i><span>Home</span></a>
-    <a href="#/learn" data-r="learn"><i>🧭</i><span>Learn</span></a>
-    <a href="#/practice" data-r="practice"><i>🐑</i><span>Practice</span></a>
-    <a href="#/translate" data-r="translate"><i>🔁</i><span>Translate</span></a>
-    <a href="#/forge" data-r="forge"><i>⚒️</i><span>Forge</span></a>
-    <a href="#/dictionary" data-r="dictionary"><i>📖</i><span>Words</span></a>
-    <a href="#/voice" data-r="voice"><i>🎙️</i><span>Voice</span></a>
-    <a href="#/lens" data-r="lens"><i>📷</i><span>Lens</span></a>
-    <a href="#/guru" data-r="guru"><i>🪔</i><span>Guru</span></a>
-    <a href="#/culture" data-r="culture"><i>🏔️</i><span>Culture</span></a>
-  </nav>
+  <!-- hub -->
+  <div id="plabels"></div>
+  <div id="hubText">
+    <div class="mono">ORBIT · CHOOSE A WORLD</div>
+    <p>Each world rescues Gaddi a different way. Tap a planet to launch.</p>
+  </div>
+  <nav id="dock" aria-label="Ship systems"></nav>
 
-  <main id="app" tabindex="-1">
-    <div class="loading card"><div class="spinner"></div><p>Lighting the hearth…</p></div>
-  </main>
+  <!-- mission HUD, debrief, finale -->
+  <section id="game" hidden></section>
+  <section id="debrief" aria-live="polite"></section>
+  <section id="finale" aria-live="polite"></section>
+
+  <!-- ship-system panel -->
+  <aside id="panel" aria-label="Ship system">
+    <header class="p-head">
+      <span class="mono" id="pCode">SYS</span><b id="pName"></b><small id="pSub"></small>
+      <button class="p-x" id="pClose" aria-label="Close and return to orbit" data-hover>✕</button>
+    </header>
+    <main id="app" tabindex="-1"></main>
+  </aside>
+
   <div id="toasts" aria-live="polite"></div>
-  <noscript><p class="card" style="margin:2rem">Gaddi Boli needs JavaScript to run.</p></noscript>
+  <div id="cursor" aria-hidden="true"><i class="c-ring"></i><i class="c-dot"></i></div>
+  <noscript><p style="padding:2rem;color:#fff">GADDIVERSE needs JavaScript and WebGL.</p></noscript>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

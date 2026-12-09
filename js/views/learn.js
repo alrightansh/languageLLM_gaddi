@@ -33,7 +33,7 @@ export function pathView(ctx) {
   return `<section class="view stack">
     <div class="card">
       <div class="row"><div><h1>The shepherd’s trail</h1>
-      <p class="muted">Four tiers, ${total} lessons: from your first sounds to split ergativity. Each lesson ends with a quiz; finish it to add the words to your flock.</p></div>
+      <p class="muted">Four tiers, ${total} lessons: from your first sounds to split ergativity. Each lesson ends with a quiz; finish it to rescue its words into your star chart.</p></div>
       <div class="spacer"></div><div class="ring" style="--p:${Math.round((n / total) * 100)}"><span>${n}/${total}<br><small>done</small></span></div></div>
     </div>
     ${TIERS.map(t => `<div class="card tier">
@@ -89,7 +89,7 @@ export function lessonView(ctx, id) {
     </div>
     <div class="card quiz" id="quizBox">
       <h3>Ready? ${l.quiz.length} questions</h3>
-      <p class="muted">Pass to add ${l.vocab ? l.vocab.length : 0} words to your practice flock.</p>
+      <p class="muted">Pass to add ${l.vocab ? l.vocab.length : 0} words to your star chart.</p>
       <button class="btn big" id="startQuiz">Start the quiz ✨</button>
     </div>
     ${next ? `<div class="row"><span class="spacer"></span><a class="btn ghost" href="#/lesson/${next.id}">Next: ${next.icon} ${esc(next.title)} →</a></div>` : ''}
@@ -181,8 +181,8 @@ function runQuiz(ctx, l, box) {
       ctx.award(20 + Math.round(pct / 5));
       ctx.world && ctx.world.celebrate();
     }
-    box.innerHTML = `<div class="center"><div style="font-size:4rem">${pass ? '🎉' : '🐑'}</div><h2>${pass ? 'Shābāsh!' : 'Keep grazing!'}</h2>
-      <p class="score">${pct}%</p><p class="muted">${pass ? `Lesson complete. ${(l.vocab || []).length} words joined your practice flock.` : 'Score 60% or more to complete the lesson.'}</p>
+    box.innerHTML = `<div class="center"><div style="font-size:4rem">${pass ? '✦' : '☄️'}</div><h2>${pass ? 'Shābāsh!' : 'Keep flying!'}</h2>
+      <p class="score">${pct}%</p><p class="muted">${pass ? `Lesson complete. ${(l.vocab || []).length} words became stars in your chart.` : 'Score 60% or more to complete the lesson.'}</p>
       <div class="row" style="justify-content:center"><button class="btn ghost" id="retry">Retry quiz</button><a class="btn alt" href="#/practice">Practice words</a><a class="btn" href="#/learn">Back to trail</a></div></div>`;
     $('#retry', box).onclick = () => runQuiz(ctx, l, box);
   };
