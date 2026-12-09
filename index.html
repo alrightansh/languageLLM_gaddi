@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gaddi Boli · गद्दी बोली — learn the Gaddi language</title>
+  <meta name="description" content="Learn Gaddi, the endangered language of the Gaddi shepherds of Himachal Pradesh: lessons from beginner to expert, voice practice, translation from Hindi, English and Pahadi, a camera word lens and an AI tutor.">
+  <meta name="theme-color" content="#c4572e">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐑</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Gentium+Book+Plus:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <canvas id="world" aria-hidden="true"></canvas>
+  <div id="veil" aria-hidden="true"></div>
+
+  <header class="top">
+    <a class="brand" href="#/" aria-label="Gaddi Boli home">
+      <span class="logo" aria-hidden="true">🐑</span>
+      <span class="brand-text"><b>Gaddi Boli</b><small>गद्दी बोली</small></span>
+    </a>
+    <div class="stats" id="stats"></div>
+    <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">⚙️</button>
+  </header>
+
+  <nav class="nav" id="nav" aria-label="Main">
+    <a href="#/" data-r="home"><i>🏡</i><span>Home</span></a>
+    <a href="#/learn" data-r="learn"><i>🧭</i><span>Learn</span></a>
+    <a href="#/practice" data-r="practice"><i>🐑</i><span>Practice</span></a>
+    <a href="#/translate" data-r="translate"><i>🔁</i><span>Translate</span></a>
+    <a href="#/forge" data-r="forge"><i>⚒️</i><span>Forge</span></a>
+    <a href="#/dictionary" data-r="dictionary"><i>📖</i><span>Words</span></a>
+    <a href="#/voice" data-r="voice"><i>🎙️</i><span>Voice</span></a>
+    <a href="#/lens" data-r="lens"><i>📷</i><span>Lens</span></a>
+    <a href="#/guru" data-r="guru"><i>🪔</i><span>Guru</span></a>
+    <a href="#/culture" data-r="culture"><i>🏔️</i><span>Culture</span></a>
+  </nav>
+
+  <main id="app" tabindex="-1">
+    <div class="loading card"><div class="spinner"></div><p>Lighting the hearth…</p></div>
+  </main>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript><p class="card" style="margin:2rem">Gaddi Boli needs JavaScript to run.</p></noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
