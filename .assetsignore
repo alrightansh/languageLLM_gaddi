@@ -1,0 +1,12 @@
+# Not part of the website: never uploaded to Cloudflare.
+.git
+.github
+.wrangler
+node_modules
+tools
+*.md
+wrangler.jsonc
+.assetsignore
+.gitignore
+.nojekyll
+CNAME
