@@ -10,8 +10,9 @@
   `gaddiverse` → `alrightansh.github.io` points there. It is set to DNS only (grey cloud).
 - The portfolio (`alrightansh.com`, a Cloudflare Worker) is separate and is not touched.
 - Security: GitHub Pages can't set custom headers, so a strict CSP is a `<meta>` tag in `index.html` and `404.html`
-  (`default-src 'none'`, `'self'` for scripts, styles and images). The site loads nothing from other hosts and uses
-  no camera or microphone. GitHub Pages provides HTTPS.
+  (`default-src 'none'`, `'self'` for scripts, styles, images and fonts). The site loads nothing from other hosts
+  (fonts are in `fonts/`). Only the Record page asks for the microphone, and clips stay on the device until the
+  speaker downloads the .zip. GitHub Pages provides HTTPS.
 - `.nojekyll` makes Pages serve the files as they are.
 
 ## Optional owner steps (ask before doing; can't be done from this repo)

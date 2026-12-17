@@ -62,7 +62,32 @@ function route() {
   const h1 = $('h1', app);
   document.title = (h1 && path ? h1.textContent.trim() + ' · ' : '') + 'Gaddiverse · Learn Gaddi';
   app.focus({ preventScroll: true });
+  motion(app);
 }
+
+// ── header state and gentle motion (parallax, reveal); off with reduced motion ──
+const topBar = $('#top');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let io = null;
+function onScroll() {
+  const hero = $('.h-hero', app);
+  const over = !!hero && scrollY < hero.offsetHeight - 72;
+  topBar.classList.toggle('over', over);
+  if (reduceMotion.matches) return;
+  const art = hero && $('.h-hero-art', hero);
+  if (art && over) art.style.transform = `translate3d(0, ${Math.round(scrollY * 0.28)}px, 0) scale(${(1 + scrollY / 3000).toFixed(3)})`;
+  const sc = $('.h-scene', app);
+  if (sc) { const r = sc.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) { const k = Math.max(-1, Math.min(1, (r.top + r.height / 2 - innerHeight / 2) / (innerHeight / 2 + r.height / 2))); $('.h-scene-art', sc).style.transform = `translate3d(0, ${Math.round(k * r.height * -0.08)}px, 0) scale(1.18)`; } }
+}
+function motion(root) {
+  onScroll();
+  if (reduceMotion.matches || !('IntersectionObserver' in window)) return;
+  io?.disconnect();
+  io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  $$('.display, .stack, .unit, .cards, .h-band, .lesson-head', root).forEach(x => { x.classList.add('rv'); io.observe(x); });
+}
+addEventListener('scroll', () => requestAnimationFrame(onScroll), { passive: true });
+addEventListener('resize', onScroll);
 
 // ═════════ Home: the lesson path ═════════
 const UNIT_ART = { 1: 'A grandmother and a child greet each other', 2: 'A Gaddi family outside their house', 3: 'A big sheep and a small lamb in a meadow', 4: 'A shepherd walks his flock up a mountain path', 5: 'Two friends talk over tea by the hearth' };
@@ -71,47 +96,102 @@ function voiceBanner() {
   return `<aside class="banner"><b>🎙️ About the sound</b><p>No Gaddi speaker has recorded these words yet, so for now a computer Hindi voice reads them. It is close, but it is not true Gaddi.
     Do you speak Gaddi, or know someone who does? <a href="#/record">Record the words</a> and every learner will hear a real Gaddi voice.</p></aside>`;
 }
+// A block button: label box + arrow box.
+const bb = (href, label, cls = '') => `<a class="bb ${cls}" href="${href}"><span class="bb-t">${label}</span><span class="bb-i" aria-hidden="true">↗</span></a>`;
+const ticker = (words, n = 8) => { const one = Array.from({ length: n }, () => words.map(w => `<span>${w}</span>`).join('')).join(''); return `<div class="marquee" aria-hidden="true"><div class="mq-track">${one}${one}</div></div>`; };
+const pad2 = n => String(n).padStart(2, '0');
+
+function featureWords() {
+  const all = STEPS.flatMap(st => stepItems(st));
+  const want = ['sheep', 'water', 'mother', 'dog', 'mountain', 'sun'];
+  const picks = want.map(w => all.find(x => x.en.toLowerCase() === w || x.en.toLowerCase().startsWith(w + ','))).filter(Boolean);
+  return (picks.length >= 3 ? picks : all).slice(0, 3);
+}
+
 function homeView(el) {
   const d = doneMap(), n = STEPS.filter(s => d[s.id] != null).length, nx = nextStep();
-  el.innerHTML = `<section class="hero">
-      <div class="hero-text">
-        <p class="eyebrow">Learn Gaddi · गद्दी सीखें</p>
-        <h1>Learn Gaddi, one small step at a time.</h1>
-        <p class="lead">Gaddi is the language of the Gaddi shepherds of Himachal Pradesh, and fewer people speak it every year.
-        Learn it the way a child learns to talk: look, listen, and say it out loud.</p>
-        <div class="hero-cta">
-          ${nx ? `<a class="btn primary big" href="#/lesson/${nx.id}">${n ? 'Continue' : 'Start'}: Lesson ${STEPS.indexOf(nx) + 1} · ${esc(nx.title)} ›</a>` : '<a class="btn primary big" href="#/phrases">You have learned every lesson! Keep going with phrases ›</a>'}
+  const cta = nx ? { href: `#/lesson/${nx.id}`, label: n ? `Continue · Lesson ${STEPS.indexOf(nx) + 1}` : 'Start lesson 1' } : { href: '#/phrases', label: 'Keep going · Phrases' };
+  const fw = featureWords();
+  el.innerHTML = `<section class="h-hero">
+      <img class="h-hero-art" src="img/hero-cine.svg" alt="A young Gaddi shepherd in a white chola and cap holds a lamb, with his Gaddi dog, an elder and a woman in a ghundu, below the Dhauladhar at dusk" width="1600" height="1000">
+      <div class="h-hero-in">
+        <h1 class="h-logo"><span class="mark big">Gaddiverse</span><span class="sr"> · Learn Gaddi, step by step</span></h1>
+        <div class="h-hero-foot">
+          <p class="h-hero-lines">Learn Gaddi<br>one small step at a time<br><span lang="hi">गद्दी सीखो</span></p>
+          ${bb(cta.href, cta.label, 'yellow')}
+          <i class="tick" aria-hidden="true"></i>
         </div>
-        <div class="progress"><div class="bar"><i data-w="${Math.round((n / STEPS.length) * 100)}"></i></div><span>${n} of ${STEPS.length} lessons learned</span></div>
       </div>
-      <img class="hero-art" src="img/hero.svg" alt="A Gaddi shepherd in a white chola with a lamb, and a Gaddi woman in a luanchari, with sheep below the snowy mountains" width="1000" height="600">
     </section>
-    ${voiceBanner()}
-    <ol class="how" aria-label="How each lesson works">
-      <li><b>👀 Look</b><span>A picture and the Gaddi word.</span></li>
-      <li><b>👂 Listen</b><span>Hear the word, as often as you like.</span></li>
-      <li><b>🗣️ Say it</b><span>Say it out loud after the voice.</span></li>
-      <li><b>💬 Use it</b><span>See the word in real sentences.</span></li>
-    </ol>
-    ${UNITS.map(u => `<section class="unit u${u.id}">
-      <div class="unit-head">
-        <div class="unit-t"><span class="unit-no">Unit ${u.id}</span><h2>${esc(u.title)}</h2><p>${esc(u.blurb)}</p></div>
-        <img class="unit-art" src="img/unit${u.id}.svg" alt="${esc(UNIT_ART[u.id])}" width="600" height="340" loading="lazy">
+
+    <section class="h-band">
+      <div class="h-band-l">
+        <span class="h-band-ic" aria-hidden="true">🐑</span>
+        <p class="mono up">One small lesson a day<br>${n} of ${STEPS.length} learned</p>
+        <div class="bar thin"><i data-w="${Math.round((n / STEPS.length) * 100)}"></i></div>
       </div>
-      <ol class="steps">${STEPS.filter(s => s.unit === u.id).map(s => { const i = STEPS.indexOf(s) + 1, ok = d[s.id] != null;
-        return `<li><a class="step ${ok ? 'done' : ''} ${nx === s ? 'next' : ''}" href="#/lesson/${s.id}">
-          <span class="step-ic" aria-hidden="true">${s.icon}</span><span class="step-t"><small>Lesson ${i}</small>${esc(s.title)}</span>
-          <span class="step-st">${ok ? '✓<span class="sr"> learned</span>' : nx === s ? 'Next' : ''}</span></a></li>`; }).join('')}</ol>
-    </section>`).join('')}
-    <section class="more-links">
-      <h2>Want more?</h2>
+      ${bb(cta.href, cta.label, 'dark')}
+      <p class="h-band-h" aria-hidden="true"><span>Say it</span> <span>out loud</span></p>
+    </section>
+
+    ${voiceBanner()}
+
+    <section class="h-intro wrap">
+      <div class="h-intro-t">
+        <p class="eyebrow">Spoken in the Dhauladhar</p>
+        <h2 class="display"><span class="no" aria-hidden="true">01</span>A language of shepherds, still spoken.</h2>
+        <p class="mono h-intro-p">Gaddi is the language of the Gaddi people of Bharmour and the Kangra valley in Himachal Pradesh. It lives on the high pastures, in the songs and at the hearth, and fewer children grow up with it each year. Here you learn it the way a child does: look, listen, and say it out loud. Tap a card to hear it.</p>
+      </div>
+      <div class="stack" aria-label="Three Gaddi words">
+        ${fw.map((x, i) => `<button class="wcard c${i + 1}" data-say="${esc(x.ipa)}"><span class="wc-top mono">${pad2(i + 1)} · Gaddi</span><span class="wc-pic" aria-hidden="true">${esc(x.pic)}</span>
+          <span class="wc-d" lang="hi">${esc(deva(x.ipa))}</span><span class="wc-r mono">${esc(rom(x.ipa))}</span><span class="wc-m">${esc(x.en)}</span><span class="wc-say" aria-hidden="true">🔊</span></button>`).join('')}
+      </div>
+    </section>
+
+    ${ticker(['Gaddiverse', 'गद्दी', 'Learn Gaddi'])}
+
+    <section class="h-course wrap" id="course">
+      <p class="eyebrow">The course</p>
+      <h2 class="display"><span class="no" aria-hidden="true">02</span>24 lessons. 5 units. No tests.</h2>
+      <p class="mono h-course-p">Every lesson is pictures and sound: look at the word, hear it, say it after the voice, then hear it again in real sentences. Tick a lesson when you feel you know it.</p>
+      ${UNITS.map(u => `<article class="unit u${u.id}">
+        <figure class="unit-art"><img src="img/unit${u.id}.svg" alt="${esc(UNIT_ART[u.id])}" width="600" height="340" loading="lazy"></figure>
+        <div class="unit-t">
+          <p class="eyebrow">Unit ${pad2(u.id)}</p>
+          <h3>${esc(u.title)}</h3>
+          <p class="mono">${esc(u.blurb)}</p>
+          <ol class="steps">${STEPS.filter(s => s.unit === u.id).map(s => { const i = STEPS.indexOf(s) + 1, ok = d[s.id] != null;
+            return `<li><a class="step ${ok ? 'done' : ''} ${nx === s ? 'next' : ''}" href="#/lesson/${s.id}">
+              <span class="step-no mono">${pad2(i)}</span><span class="step-ic" aria-hidden="true">${s.icon}</span><span class="step-t">${esc(s.title)}</span>
+              <span class="step-st">${ok ? '✓<span class="sr"> learned</span>' : nx === s ? 'Next' : ''}</span></a></li>`; }).join('')}</ol>
+        </div>
+      </article>`).join('')}
+    </section>
+
+    <section class="h-scene">
+      <img class="h-scene-art" src="img/pasture.svg" alt="" width="1600" height="900" loading="lazy">
+      <div class="h-scene-in wrap">
+        <h2 class="display huge">Hear real Gaddi voices</h2>
+        <p class="h-scene-hand"><span class="no light" aria-hidden="true">03</span><span class="hand">help us keep it spoken</span></p>
+        <p class="mono h-scene-p">${recordingCount() ? `${recordingCount()} words already have a Gaddi speaker’s voice.` : 'No computer can speak Gaddi, and no recordings could be found.'} Until a word is recorded, a Hindi computer voice stands in and every card says so. If you speak Gaddi, record the words in your own voice on this site and every learner will hear you.</p>
+        ${bb('#/record', 'Record Gaddi', 'blue')}
+      </div>
+      <div class="h-scene-tick">
+        ${ticker(['Listen', 'Say it', 'Use it'], 6)}
+        <p class="mono up h-scene-lines">Look · Listen · Say it<br>No tests, no games<br>Just Gaddi</p>
+      </div>
+    </section>
+
+    <section class="h-more wrap">
+      <p class="eyebrow">Keep going</p>
+      <h2 class="display">Everything else</h2>
       <div class="cards">
-        <a href="#/words"><b>📖 Words</b><span>Every Gaddi word in this app, with search.</span></a>
-        <a href="#/phrases"><b>💬 Phrases</b><span>Real sentences for everyday life.</span></a>
-        <a href="#/numbers"><b>🔢 Numbers</b><span>Count from 1 to 100 and beyond.</span></a>
-        <a href="#/grammar"><b>📘 Grammar guide</b><span>How Gaddi works, explained in detail.</span></a>
-        <a href="#/translate"><b>🔁 Translate</b><span>From English, Hindi or Pahadi to Gaddi.</span></a>
-        <a href="#/record"><b>🎙️ Record Gaddi</b><span>For Gaddi speakers: give the words your voice.</span></a>
+        <a href="#/words"><span class="mono">01</span><b>Words</b><span>Every Gaddi word here, with search.</span></a>
+        <a href="#/phrases"><span class="mono">02</span><b>Phrases</b><span>Real sentences for everyday life.</span></a>
+        <a href="#/numbers"><span class="mono">03</span><b>Numbers</b><span>Count from 1 to 100 and beyond.</span></a>
+        <a href="#/grammar"><span class="mono">04</span><b>Grammar</b><span>How Gaddi works, explained in detail.</span></a>
+        <a href="#/translate"><span class="mono">05</span><b>Translate</b><span>From English, Hindi or Pahadi to Gaddi.</span></a>
+        <a href="#/record"><span class="mono">06</span><b>Record</b><span>For Gaddi speakers: give the words your voice.</span></a>
       </div>
     </section>`;
 }

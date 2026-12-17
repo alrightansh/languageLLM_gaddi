@@ -20,7 +20,9 @@ Recordings by Gaddi speakers always play first (green ring on 🔊). Until a wor
 reads it and the site says so. Gaddi speakers can record words on the **Record** page (`#/record`) and send the
 .zip; see [DEPLOY.md](DEPLOY.md) for publishing it.
 
-Illustrations are original flat SVGs of Gaddi people and Himachal scenes, drawn by `tools/art.py`.
+Illustrations are original flat, outlined SVGs of Gaddi people and Himachal scenes, drawn by `tools/art.py`. The look
+(big uppercase type, typewriter text, paper and yellow) takes its cue from adhocstudio.com, but the code, words and
+art are all our own. Fonts (Inter Tight, Courier Prime, Caveat; SIL OFL) are self-hosted in `fonts/`.
 Progress is saved in the browser only.
 
 Live at **https://gaddiverse.alrightansh.com** (GitHub Pages; see [DEPLOY.md](DEPLOY.md)).
