@@ -108,6 +108,7 @@ function lessonView(el, id) {
   const items = stepItems(st), sents = (st.sents || []).map(n => SENT[n]).filter(Boolean);
   const phases = [items.length && ['learn', 'Learn'], sents.length && ['read', 'Read'], ['check', 'Check']].filter(Boolean);
   let phase = phases[0][0], card = 0;
+  const noun = st.nums ? 'Number' : 'Word';
 
   el.innerHTML = `<section class="page lesson u${st.unit}">
     <a class="back" href="#/">‹ All lessons</a>
@@ -133,7 +134,7 @@ function lessonView(el, id) {
   function drawLearn() {
     const it = items[card], last = card === items.length - 1, nx = after('learn');
     lb.innerHTML = `<div class="flash">
-      <p class="flash-count">Word ${card + 1} of ${items.length}</p>
+      <p class="flash-count">${noun} ${card + 1} of ${items.length}</p>
       <div class="flash-card">
         <div class="pic ${it.num ? 'num' : ''}" aria-hidden="true">${esc(it.pic)}</div>
         ${gw(it.ipa, { size: 'xl', btn: false })}
@@ -142,10 +143,10 @@ function lessonView(el, id) {
       </div>
       <div class="flash-nav">
         <button class="btn" id="prev" ${card ? '' : 'disabled'}>‹ Back</button>
-        <button class="btn primary" id="next">${last ? `${nx[1] === 'Read' ? 'Now read sentences' : 'Check yourself'} ›` : 'Next word ›'}</button>
+        <button class="btn primary" id="next">${last ? `${nx[1] === 'Read' ? 'Now read sentences' : 'Check yourself'} ›` : `Next ${noun.toLowerCase()} ›`}</button>
       </div>
       <div class="dots" aria-hidden="true">${items.map((_, i) => `<i class="${i === card ? 'on' : i < card ? 'seen' : ''}"></i>`).join('')}</div>
-      <details class="all-words"><summary>See all ${items.length} words</summary>
+      <details class="all-words"><summary>See all ${items.length} ${noun.toLowerCase()}s</summary>
         <ul class="wlist">${items.map(x => `<li><span class="wl-pic" aria-hidden="true">${esc(x.pic)}</span>${gw(x.ipa)}<span class="wl-m"><b>${esc(x.en)}</b><span lang="hi">${esc(x.hi)}</span></span></li>`).join('')}</ul></details>
     </div>`;
     $('#prev', lb).onclick = () => { card--; drawLearn(); autoSay(); };
