@@ -15,12 +15,12 @@ questions.
 Every word has Devanagari, a simple English-letter spelling, the meaning in English and Hindi, and a 🔊 button (your
 device's Hindi voice). Progress is saved in the browser only.
 
-Live at **https://gaddi.alrightansh.com** once the Cloudflare setup in [DEPLOY.md](DEPLOY.md) is done.
+Live at **https://gaddiverse.alrightansh.com** (GitHub Pages; see [DEPLOY.md](DEPLOY.md)).
 
 ## Run locally
 
 ```sh
-python3 -m http.server -d public 8000   # http://localhost:8000
+python3 -m http.server 8000   # http://localhost:8000
 ```
 
 No build step and no dependencies.

@@ -11,35 +11,35 @@ History: the repo started as "Gaddi Boli" (panels + three.js), then became an im
 owner asked for plain lessons instead; all of that was removed (see git history before commit `37421f0`).
 
 ## Hosting
-- Live target: **gaddi.alrightansh.com**, a separate Cloudflare Worker (static assets) named `gaddiverse`, deployed
-  from this repo by Workers Builds. Same pattern as the portfolio (`alrightansh/portfolio`, Astro on Cloudflare
-  Workers, `alrightansh.com`). Steps the owner must do in the dashboard: see `DEPLOY.md`.
-- `wrangler.jsonc` serves `./public`; no build step. `public/_headers` sets a strict CSP (`default-src 'none'`,
-  `'self'` for scripts/styles/images), HSTS, `Permissions-Policy` with camera/microphone off.
+- Live: **https://gaddiverse.alrightansh.com**. GitHub Pages serves the repo root from branch
+  `claude/pensive-euler-v8hgd1` (switch the Pages source to `main` after a merge). DNS: Cloudflare CNAME
+  `gaddiverse` → `alrightansh.github.io`, DNS only. The `CNAME` file is in the repo root. See `DEPLOY.md`.
+- Portfolio (`alrightansh/portfolio`, Astro on Cloudflare Workers, `alrightansh.com`) is separate and untouched.
+- GitHub Pages can't set headers, so the strict CSP is a `<meta http-equiv>` in `index.html` and `404.html`
+  (`default-src 'none'`, `'self'` for scripts/styles/images). `.nojekyll` turns off Jekyll.
 - CSP rule for code: **no inline `<script>`, no `style="…"` attributes** in HTML or generated markup. Widths are set
   from JS (`paintBars()` reads `data-w`). No external fonts or CDNs: system fonts only.
 - Ask the owner before anything irreversible (DNS, merging to `main`).
 
 ## Structure
 ```
-public/index.html        header nav (desktop), bottom tab bar (mobile), main#app, footer
-public/css/app.css       light, warm theme; unit colours --u1..--u5; mobile first, 600px and 960px breakpoints
-public/js/app.js         hash router and views: home (lesson path), lesson (learn → read → check), words, phrases,
+index.html               header nav (desktop), bottom tab bar (mobile), main#app, footer
+css/app.css              light, warm theme; unit colours --u1..--u5; mobile first, 600px and 960px breakpoints
+js/app.js                hash router and views: home (lesson path), lesson (learn → read → check), words, phrases,
                          numbers, grammar guide (+ page), translate, about/settings, more (mobile)
-public/js/course.js      UNITS (5) and STEPS (24): the kid-style course
-public/js/ui.js          DOM helpers, gw()/gi() Gaddi word rendering, sentenceCard(), runQuiz() engine, paintBars()
-public/js/speech.js      TTS only: Hindi voice reads Devanagari, English voice reads the Roman spelling as fallback
-public/js/store.js       localStorage key `gaddiverse-v2`: `done` {stepId|g:grammarId: score}, autoplay, rate, ipa
-public/js/translit.js    IPA → Devanagari / Roman, loose keys, similarity
-public/js/translate.js   offline EN/HI/Pahadi → Gaddi (corpus → grammar parse via forge.js → gloss), Gaddi → EN/HI
-public/js/forge.js       rule-based Gaddi clause generator used by the translator
-public/js/data/*.js      lexicon (457), sentences (~140, numbered as in the book), lessons (grammar guide, 4 tiers),
+js/course.js             UNITS (5) and STEPS (24): the kid-style course
+js/ui.js                 DOM helpers, gw()/gi() Gaddi word rendering, sentenceCard(), runQuiz() engine, paintBars()
+js/speech.js             TTS only: Hindi voice reads Devanagari, English voice reads the Roman spelling as fallback
+js/store.js              localStorage key `gaddiverse-v2`: `done` {stepId|g:grammarId: score}, autoplay, rate, ipa
+js/translit.js           IPA → Devanagari / Roman, loose keys, similarity
+js/translate.js          offline EN/HI/Pahadi → Gaddi (corpus → grammar parse via forge.js → gloss), Gaddi → EN/HI
+js/forge.js              rule-based Gaddi clause generator used by the translator
+js/data/*.js             lexicon (457), sentences (~140, numbered as in the book), lessons (grammar guide, 4 tiers),
                          numbers (1–100, ordinals, big numbers)
-public/_headers, 404.html, favicon.svg
-wrangler.jsonc, DEPLOY.md
+404.html, favicon.svg, CNAME, .nojekyll, DEPLOY.md
 ```
 
-## The course (public/js/course.js)
+## The course (js/course.js)
 - Item formats: `words: [['ipa', 'emoji', 'simple English'?, 'Hindi'?], …]`, `nums: [1, 2, …]`, `sents: [example no.]`,
   optional `tip` (may contain `<b>` and `<a>`; `<g>…</g>` renders a tappable Gaddi word).
 - Every `words` key must exist in LEXICON and every `sents` number in SENTENCES. Override the English when the
@@ -64,9 +64,9 @@ negators nɑ, ni, nətʰi; split ergativity in transitive perfect/perfective.
 - Commits: no AI co-author trailers (owner preference).
 
 ## Testing
-Playwright (headless Chromium) with the production CSP injected, desktop 1280×860 and Pixel 7: home → lesson 1 all
+Playwright (headless Chromium) with the production CSP, desktop 1280×860 and Pixel 7: home → lesson 1 all
 phases → quiz → finish; every route; grammar quiz incl. word-order question; translate; word search; zero console
-errors. Also checked under `wrangler dev` (real `_headers`). `wrangler deploy --dry-run` validates the config.
+errors.
 
 ## Ideas / next steps
 - Native-speaker recordings for every word (replace Hindi TTS).
