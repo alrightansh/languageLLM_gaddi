@@ -6,8 +6,9 @@ import { CARDINALS, ORDINALS, BIG, smallHindi, hindiDigit } from './data/numbers
 import { TIERS, LESSONS, lessonById } from './data/lessons.js';
 import { translate, lookup } from './translate.js';
 import { store } from './store.js';
-import { pickVoice, ttsAvailable } from './speech.js';
-import { $, $$, esc, shuffle, sample, gw, gi, richG, say, sayBtn, deva, rom, sentenceCard, installSay, paintBars, runQuiz } from './ui.js';
+import { pickVoice, ttsAvailable, ttsOn, loadRecordings, recordingCount, speakerCredit, publishedRecordings, stopSpeaking } from './speech.js';
+import { loadLocalKeys, localKeys, canRecord, startRecording, saveClip, deleteClip, exportZip, micOff } from './rec.js';
+import { $, $$, esc, gw, gi, richG, say, sayBtn, voiceNote, isRec, deva, rom, sentenceCard, installSay, paintBars } from './ui.js';
 
 const app = $('#app');
 const LEX = new Map(LEXICON.map(e => [e.g, e]));
@@ -16,7 +17,7 @@ const SENT = Object.fromEntries(SENTENCES.map(s => [s.n, s]));
 // ── progress ──
 const doneMap = () => store.get('done', {});
 const isDone = id => doneMap()[id] != null;
-const markDone = (id, pct) => store.update('done', d => ({ ...d, [id]: Math.max(pct, d[id] || 0) }), {});
+const markDone = id => store.update('done', d => ({ ...d, [id]: 1 }), {});
 const nextStep = () => STEPS.find(s => !isDone(s.id)) || null;
 
 // ── numbers in English ──
@@ -42,13 +43,14 @@ const ROUTES = [
   [/^grammar\/([\w-]+)$/, grammarLessonView, 'grammar'],
   [/^translate$/, translateView, 'translate'],
   [/^about$/, aboutView, 'about'],
+  [/^record$/, recordView, 'about'],
   [/^more$/, moreView, 'more'],
 ];
 function route() {
   const path = location.hash.replace(/^#\/?/, '');
   const hit = ROUTES.find(([re]) => re.test(path)) || ROUTES[0];
   const m = path.match(hit[0]) || [];
-  window.speechSynthesis?.cancel();
+  stopSpeaking(); stopPlay(); micOff();
   const page = hit[2], tab = ['grammar', 'translate', 'about', 'more'].includes(page) ? 'more' : page;
   document.body.dataset.page = page;
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === page));
@@ -63,30 +65,43 @@ function route() {
 }
 
 // ═════════ Home: the lesson path ═════════
+const UNIT_ART = { 1: 'A grandmother and a child greet each other', 2: 'A Gaddi family outside their house', 3: 'A big sheep and a small lamb in a meadow', 4: 'A shepherd walks his flock up a mountain path', 5: 'Two friends talk over tea by the hearth' };
+function voiceBanner() {
+  if (recordingCount() > 0) return '';
+  return `<aside class="banner"><b>🎙️ About the sound</b><p>No Gaddi speaker has recorded these words yet, so for now a computer Hindi voice reads them. It is close, but it is not true Gaddi.
+    Do you speak Gaddi, or know someone who does? <a href="#/record">Record the words</a> and every learner will hear a real Gaddi voice.</p></aside>`;
+}
 function homeView(el) {
   const d = doneMap(), n = STEPS.filter(s => d[s.id] != null).length, nx = nextStep();
   el.innerHTML = `<section class="hero">
-      <p class="eyebrow">Learn Gaddi · गद्दी सीखें</p>
-      <h1>Learn Gaddi, one small step at a time.</h1>
-      <p class="lead">Gaddi is the language of the Gaddi shepherds of Himachal Pradesh, and fewer people speak it every year.
-      Learn it the way children learn a language: look at the picture, listen, say it out loud, then check yourself.</p>
-      <div class="hero-cta">
-        ${nx ? `<a class="btn primary big" href="#/lesson/${nx.id}">${n ? 'Continue' : 'Start'}: Lesson ${STEPS.indexOf(nx) + 1} · ${esc(nx.title)} ›</a>` : '<a class="btn primary big" href="#/phrases">You finished every lesson! Keep reading phrases ›</a>'}
+      <div class="hero-text">
+        <p class="eyebrow">Learn Gaddi · गद्दी सीखें</p>
+        <h1>Learn Gaddi, one small step at a time.</h1>
+        <p class="lead">Gaddi is the language of the Gaddi shepherds of Himachal Pradesh, and fewer people speak it every year.
+        Learn it the way a child learns to talk: look, listen, and say it out loud.</p>
+        <div class="hero-cta">
+          ${nx ? `<a class="btn primary big" href="#/lesson/${nx.id}">${n ? 'Continue' : 'Start'}: Lesson ${STEPS.indexOf(nx) + 1} · ${esc(nx.title)} ›</a>` : '<a class="btn primary big" href="#/phrases">You have learned every lesson! Keep going with phrases ›</a>'}
+        </div>
+        <div class="progress"><div class="bar"><i data-w="${Math.round((n / STEPS.length) * 100)}"></i></div><span>${n} of ${STEPS.length} lessons learned</span></div>
       </div>
-      <div class="progress"><div class="bar"><i data-w="${Math.round((n / STEPS.length) * 100)}"></i></div><span>${n} of ${STEPS.length} lessons done</span></div>
+      <img class="hero-art" src="img/hero.svg" alt="A Gaddi shepherd in a white chola with a lamb, and a Gaddi woman in a luanchari, with sheep below the snowy mountains" width="1000" height="600">
     </section>
+    ${voiceBanner()}
     <ol class="how" aria-label="How each lesson works">
       <li><b>👀 Look</b><span>A picture and the Gaddi word.</span></li>
-      <li><b>👂 Listen</b><span>Tap 🔊 to hear it.</span></li>
-      <li><b>🗣️ Say it</b><span>Say it out loud yourself.</span></li>
-      <li><b>✅ Check</b><span>A few easy questions.</span></li>
+      <li><b>👂 Listen</b><span>Hear the word, as often as you like.</span></li>
+      <li><b>🗣️ Say it</b><span>Say it out loud after the voice.</span></li>
+      <li><b>💬 Use it</b><span>See the word in real sentences.</span></li>
     </ol>
     ${UNITS.map(u => `<section class="unit u${u.id}">
-      <div class="unit-head"><span class="unit-no">Unit ${u.id}</span><div><h2>${esc(u.title)}</h2><p>${esc(u.blurb)}</p></div></div>
+      <div class="unit-head">
+        <div class="unit-t"><span class="unit-no">Unit ${u.id}</span><h2>${esc(u.title)}</h2><p>${esc(u.blurb)}</p></div>
+        <img class="unit-art" src="img/unit${u.id}.svg" alt="${esc(UNIT_ART[u.id])}" width="600" height="340" loading="lazy">
+      </div>
       <ol class="steps">${STEPS.filter(s => s.unit === u.id).map(s => { const i = STEPS.indexOf(s) + 1, ok = d[s.id] != null;
         return `<li><a class="step ${ok ? 'done' : ''} ${nx === s ? 'next' : ''}" href="#/lesson/${s.id}">
           <span class="step-ic" aria-hidden="true">${s.icon}</span><span class="step-t"><small>Lesson ${i}</small>${esc(s.title)}</span>
-          <span class="step-st">${ok ? '✓<span class="sr"> done</span>' : nx === s ? 'Next' : ''}</span></a></li>`; }).join('')}</ol>
+          <span class="step-st">${ok ? '✓<span class="sr"> learned</span>' : nx === s ? 'Next' : ''}</span></a></li>`; }).join('')}</ol>
     </section>`).join('')}
     <section class="more-links">
       <h2>Want more?</h2>
@@ -96,124 +111,113 @@ function homeView(el) {
         <a href="#/numbers"><b>🔢 Numbers</b><span>Count from 1 to 100 and beyond.</span></a>
         <a href="#/grammar"><b>📘 Grammar guide</b><span>How Gaddi works, explained in detail.</span></a>
         <a href="#/translate"><b>🔁 Translate</b><span>From English, Hindi or Pahadi to Gaddi.</span></a>
+        <a href="#/record"><b>🎙️ Record Gaddi</b><span>For Gaddi speakers: give the words your voice.</span></a>
       </div>
     </section>`;
 }
 
-// ═════════ Lesson: learn → read → check ═════════
+// ═════════ Lesson: learn → sentences → review ═════════
+// "Play the lesson": the voice says each word twice with a pause to repeat, card by card, like a picture book read aloud.
+let playToken = 0;
+const stopPlay = () => { playToken++; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
 function lessonView(el, id) {
   const st = stepById(id);
   if (!st) { el.innerHTML = `<section class="page"><h1>Lesson not found</h1><a class="btn" href="#/">Back to lessons</a></section>`; return; }
   const no = STEPS.indexOf(st) + 1, unit = UNITS.find(u => u.id === st.unit), nxt = STEPS[no];
   const items = stepItems(st), sents = (st.sents || []).map(n => SENT[n]).filter(Boolean);
-  const phases = [items.length && ['learn', 'Learn'], sents.length && ['read', 'Read'], ['check', 'Check']].filter(Boolean);
-  let phase = phases[0][0], card = 0;
+  const phases = [items.length && ['learn', 'Look and listen'], sents.length && ['read', 'Sentences'], ['review', 'Review']].filter(Boolean);
+  let phase = phases[0][0], card = 0, playing = false;
   const noun = st.nums ? 'Number' : 'Word';
 
   el.innerHTML = `<section class="page lesson u${st.unit}">
     <a class="back" href="#/">‹ All lessons</a>
-    <header class="lesson-head"><span class="lesson-ic" aria-hidden="true">${st.icon}</span>
-      <div><p class="eyebrow">Lesson ${no} of ${STEPS.length} · Unit ${unit.id}: ${esc(unit.title)}</p><h1>${esc(st.title)}</h1><p class="lead">${esc(st.intro)}</p></div></header>
+    <header class="lesson-head">
+      <div class="lesson-t"><p class="eyebrow">Lesson ${no} of ${STEPS.length} · Unit ${unit.id}: ${esc(unit.title)}</p>
+        <h1><span aria-hidden="true">${st.icon}</span> ${esc(st.title)}</h1><p class="lead">${esc(st.intro)}</p></div>
+      <img class="lesson-art" src="img/unit${st.unit}.svg" alt="" width="600" height="340">
+    </header>
     <nav class="phases" aria-label="Lesson parts">${phases.map(([k, t], i) => `<button data-ph="${k}"><span>${i + 1}</span>${t}</button>`).join('')}</nav>
     <div id="lb"></div>
     ${st.tip ? `<aside class="tip"><b>💡 Good to know</b><p>${richG(st.tip)}</p></aside>` : ''}
   </section>`;
   const lb = $('#lb', el);
-  const go = p => { phase = p; draw(); $('.phases', el).scrollIntoView({ block: 'start' }); };
+  const go = p => { stopPlay(); playing = false; phase = p; draw(); $('.phases', el).scrollIntoView({ block: 'start' }); };
   $$('[data-ph]', el).forEach(b => b.onclick = () => go(b.dataset.ph));
+  const after = p => phases[phases.findIndex(x => x[0] === p) + 1];
 
   const draw = () => {
     $$('[data-ph]', el).forEach(b => b.classList.toggle('on', b.dataset.ph === phase));
     if (phase === 'learn') drawLearn();
     else if (phase === 'read') drawRead();
-    else drawCheck();
-    paintBars(lb);
+    else drawReview();
   };
-  const after = p => phases[phases.findIndex(x => x[0] === p) + 1];
 
-  function drawLearn() {
+  function drawLearn(cue = '') {
     const it = items[card], last = card === items.length - 1, nx = after('learn');
     lb.innerHTML = `<div class="flash">
-      <p class="flash-count">${noun} ${card + 1} of ${items.length}</p>
+      <div class="flash-top"><p class="flash-count">${noun} ${card + 1} of ${items.length}</p>
+        <button class="btn ${playing ? '' : 'soft'}" id="play">${playing ? '⏸ Stop' : '▶ Play the lesson'}</button></div>
       <div class="flash-card">
         <div class="pic ${it.num ? 'num' : ''}" aria-hidden="true">${esc(it.pic)}</div>
         ${gw(it.ipa, { size: 'xl', btn: false })}
         ${sayBtn(it.ipa, 'big')}
+        <p class="cue ${cue ? 'on' : ''}" aria-live="polite">${cue || 'Tap 🔊, listen, then say it out loud.'}</p>
         <p class="mean"><b>${esc(it.en)}</b><span lang="hi">${esc(it.hi)}</span></p>
+        ${voiceNote(it.ipa)}
       </div>
       <div class="flash-nav">
         <button class="btn" id="prev" ${card ? '' : 'disabled'}>‹ Back</button>
-        <button class="btn primary" id="next">${last ? `${nx[1] === 'Read' ? 'Now read sentences' : 'Check yourself'} ›` : `Next ${noun.toLowerCase()} ›`}</button>
+        <button class="btn primary" id="next">${last ? `${nx[1]} ›` : `Next ${noun.toLowerCase()} ›`}</button>
       </div>
       <div class="dots" aria-hidden="true">${items.map((_, i) => `<i class="${i === card ? 'on' : i < card ? 'seen' : ''}"></i>`).join('')}</div>
-      <details class="all-words"><summary>See all ${items.length} ${noun.toLowerCase()}s</summary>
-        <ul class="wlist">${items.map(x => `<li><span class="wl-pic" aria-hidden="true">${esc(x.pic)}</span>${gw(x.ipa)}<span class="wl-m"><b>${esc(x.en)}</b><span lang="hi">${esc(x.hi)}</span></span></li>`).join('')}</ul></details>
     </div>`;
-    $('#prev', lb).onclick = () => { card--; drawLearn(); autoSay(); };
-    $('#next', lb).onclick = () => { if (last) go(nx[0]); else { card++; drawLearn(); autoSay(); } };
+    $('#prev', lb).onclick = () => { stopPlay(); playing = false; card--; drawLearn(); autoSay(); };
+    $('#next', lb).onclick = () => { stopPlay(); playing = false; if (last) go(nx[0]); else { card++; drawLearn(); autoSay(); } };
+    $('#play', lb).onclick = () => { if (playing) { stopPlay(); stopSpeaking(); playing = false; drawLearn(); } else playLesson(); };
   }
   const autoSay = () => { if (store.get('autoplay', true)) say(items[card].ipa); };
 
-  function drawRead() {
-    lb.innerHTML = `<div class="read"><h2>Read and listen</h2><p class="muted">Tap 🔊 to hear each sentence, then say it yourself. These are real sentences from Gaddi speakers.</p>
-      ${sents.map(s => sentenceCard(s)).join('')}
-      <div class="row end"><button class="btn primary" id="toCheck">Check yourself ›</button></div></div>`;
-    $('#toCheck', lb).onclick = () => go('check');
+  async function playLesson() {
+    const tok = ++playToken; playing = true;
+    if (card === items.length - 1) card = 0;
+    $('.phases', el).scrollIntoView({ block: 'start' });
+    for (; card < items.length; card++) {
+      drawLearn('👂 Listen…');
+      await say(items[card].ipa); await wait(500); if (tok !== playToken) return;
+      drawLearn('🗣️ Your turn: say it!'); await wait(2400); if (tok !== playToken) return;
+      drawLearn('👂 Once more…');
+      await say(items[card].ipa); await wait(1100); if (tok !== playToken) return;
+      if (card === items.length - 1) break;
+    }
+    playing = false; drawLearn('🌟 Well done! Play again, or go on to the next part.');
   }
 
-  function drawCheck() {
-    lb.innerHTML = `<div class="quiz" id="qbox"></div>`;
-    const qs = makeQuiz(items, sents);
-    runQuiz($('#qbox', lb), qs, { onDone: (score, total) => {
-      const pct = Math.round((score / total) * 100), pass = pct >= 60;
-      if (pass) markDone(st.id, pct);
-      $('#qbox', lb).innerHTML = `<div class="finish">
-        <div class="finish-ic" aria-hidden="true">${pass ? '🌟' : '🌱'}</div>
-        <h2>${pass ? 'Well done! Lesson complete.' : 'Good try! Practise a little more.'}</h2>
-        <p class="score">${score} of ${total} right</p>
-        <p class="muted">${pass ? 'This lesson now has a tick on your lesson list.' : 'Go back over the words, then try the questions again. You need 6 out of 10 to finish the lesson.'}</p>
+  function drawRead() {
+    lb.innerHTML = `<div class="read"><h2>Hear it in sentences</h2><p class="muted">These are real sentences from Gaddi speakers. Tap 🔊 to hear each one, then say it yourself. Open “Word by word” to see how it is built.</p>
+      ${sents.map(s => sentenceCard(s)).join('')}
+      <div class="row end"><button class="btn primary" id="toRev">Review ›</button></div></div>`;
+    $('#toRev', lb).onclick = () => go('review');
+  }
+
+  function drawReview() {
+    lb.innerHTML = `<div class="review">
+      <h2>Review</h2><p class="muted">Everything from this lesson on one page. Tap any picture to hear it again.</p>
+      ${items.length ? `<div class="rgrid">${items.map(x => `<button class="rcard" data-say="${esc(x.ipa)}"><span class="rc-pic ${x.num ? 'num' : ''}" aria-hidden="true">${esc(x.pic)}</span>
+        <span class="rc-d" lang="hi">${esc(deva(x.ipa))}</span><span class="rc-r">${esc(rom(x.ipa))}</span><span class="rc-m">${esc(x.en)}</span>${isRec(x.ipa) ? '' : '<span class="rc-v" title="Computer voice">≈</span>'}</button>`).join('')}</div>` : ''}
+      ${sents.length ? `<h3>Sentences</h3>${sents.map(s => sentenceCard(s, { details: false })).join('')}` : ''}
+      <div class="finish">
+        ${isDone(st.id) ? '<p class="done-note">✓ You have learned this lesson.</p>' : '<button class="btn primary big" id="learned">✓ I have learned this lesson</button>'}
         <div class="row center">
-          <button class="btn" id="again">Try the questions again</button>
-          ${phases[0][0] === 'learn' ? '<button class="btn" id="review">Look at the words again</button>' : ''}
-          ${nxt ? `<a class="btn primary" href="#/lesson/${nxt.id}">Next lesson: ${esc(nxt.title)} ›</a>` : '<a class="btn primary" href="#/phrases">Keep going with Phrases ›</a>'}
-        </div></div>`;
-      $('#again', lb).onclick = () => drawCheck();
-      const r = $('#review', lb); if (r) r.onclick = () => { card = 0; go('learn'); };
-    } });
+          ${phases[0][0] === 'learn' ? '<button class="btn" id="again">Look and listen again</button>' : ''}
+          ${nxt ? `<a class="btn ${isDone(st.id) ? 'primary' : ''}" id="nextLesson" href="#/lesson/${nxt.id}">Next lesson: ${esc(nxt.title)} ›</a>` : '<a class="btn" href="#/phrases">Keep going with Phrases ›</a>'}
+        </div>
+      </div></div>`;
+    const l = $('#learned', lb); if (l) l.onclick = () => { markDone(st.id); drawReview(); $('.finish', lb).scrollIntoView({ block: 'nearest' }); };
+    const a = $('#again', lb); if (a) a.onclick = () => { card = 0; go('learn'); };
   }
   draw();
-}
-
-// Questions for a lesson: meaning, listening and "how do you say" for words; meaning and listening for sentences.
-function makeQuiz(items, sents) {
-  const qs = [];
-  const optsFrom = (target, pool, fmt, same = (a, b) => a.en === b.en) => {
-    const others = sample(pool.filter(x => x !== target && !same(x, target)), 3);
-    return shuffle([target, ...others]).map(x => ({ html: fmt(x), ok: x === target }));
-  };
-  const word = x => `<span class="o-d" lang="hi">${esc(deva(x.ipa))}</span><span class="o-r">${esc(rom(x.ipa))}</span>`;
-  const meaning = x => `<span class="o-pic" aria-hidden="true">${esc(x.pic)}</span><span class="o-en">${esc(x.en)}</span>`;
-  if (items.length >= 4) {
-    const targets = sample(items, Math.min(items.length, sents.length ? 7 : 8));
-    targets.forEach((t, i) => {
-      const kind = ['meaning', 'listen', 'say'][i % 3];
-      if (kind === 'meaning') qs.push({ prompt: `<p>What does this word mean?</p><div class="q-word">${gw(t.ipa, { size: 'lg' })}</div>`, options: optsFrom(t, items, meaning) });
-      if (kind === 'listen') qs.push({ prompt: '<p>Listen. Which word do you hear?</p>', say: t.ipa, options: optsFrom(t, items, word), explain: `${esc(t.pic)} ${esc(t.en)}` });
-      if (kind === 'say') qs.push({ prompt: `<p>How do you say this in Gaddi?</p><div class="q-big"><span aria-hidden="true">${esc(t.pic)}</span> ${esc(t.en)}</div>`, options: optsFrom(t, items, word), explain: `Say it out loud: ${gi(t.ipa)}` });
-    });
-  }
-  if (sents.length) {
-    const pool = sents.length >= 4 ? sents : [...sents, ...sample(SENTENCES.filter(s => !sents.includes(s) && s.g.split(' ').length <= 6), 4 - sents.length)];
-    const sTargets = items.length >= 4 ? sample(sents, Math.min(3, sents.length)) : shuffle(sents);
-    sTargets.forEach((s, i) => {
-      const fmtEn = x => `<span class="o-en">${esc(x.en)}</span>`;
-      const fmtG = x => `<span class="o-d" lang="hi">${esc(deva(x.g))}</span><span class="o-r">${esc(rom(x.g))}</span>`;
-      const same = (a, b) => a.en === b.en;
-      if (i % 2 === 0) qs.push({ prompt: `<p>What does this sentence mean?</p><div class="q-word">${gw(s.g, { size: 'lg' })}</div>`, options: optsFrom(s, pool, fmtEn, same) });
-      else qs.push({ prompt: `<p>Listen. Which sentence do you hear?</p><p class="muted">It means: “${esc(s.en)}”</p>`, say: plain(s.g), options: optsFrom(s, pool, fmtG, same) });
-    });
-  }
-  return qs;
 }
 
 // ═════════ Words ═════════
@@ -286,9 +290,9 @@ function numbersView(el) {
 function grammarView(el) {
   el.innerHTML = `<section class="page">
     <h1>Grammar guide</h1>
-    <p class="lead">When you have finished the lessons and want to know <i>why</i> Gaddi works the way it does. These pages go from sounds all the way to advanced grammar. Each one ends with a few questions.</p>
+    <p class="lead">When you have finished the lessons and want to know <i>why</i> Gaddi works the way it does. These pages go from sounds all the way to advanced grammar, with real examples you can listen to.</p>
     ${TIERS.map(t => `<section class="tier"><h2>${esc(t.level)}</h2><p class="muted">${esc(t.blurb)}</p>
-      <ul class="glist">${LESSONS.filter(l => l.tier === t.id).map(l => `<li><a href="#/grammar/${l.id}"><span aria-hidden="true">${l.icon}</span><span><b>${esc(l.title)}</b><small>${esc(l.summary)}</small></span>${isDone('g:' + l.id) ? '<em>✓</em>' : ''}</a></li>`).join('')}</ul></section>`).join('')}
+      <ul class="glist">${LESSONS.filter(l => l.tier === t.id).map(l => `<li><a href="#/grammar/${l.id}"><span aria-hidden="true">${l.icon}</span><span><b>${esc(l.title)}</b><small>${esc(l.summary)}</small></span></a></li>`).join('')}</ul></section>`).join('')}
   </section>`;
 }
 function block(b) {
@@ -319,26 +323,8 @@ function grammarLessonView(el, id) {
     <h1><span aria-hidden="true">${l.icon}</span> ${esc(l.title)}</h1>
     <p class="lead">${esc(l.summary)}</p>
     <div class="prose">${l.blocks.map(block).join('')}</div>
-    <div class="quiz" id="gq"><h2>Check yourself</h2><p class="muted">${l.quiz.filter(q => !q.speak).length} questions about this page.</p><button class="btn primary" id="gStart">Start ›</button></div>
-    ${nxt ? `<div class="row end"><a class="btn" href="#/grammar/${nxt.id}">Next: ${esc(nxt.title)} ›</a></div>` : ''}
+    ${nxt ? `<div class="row end"><a class="btn primary" href="#/grammar/${nxt.id}">Next: ${esc(nxt.title)} ›</a></div>` : '<div class="row end"><a class="btn" href="#/grammar">Back to the grammar guide</a></div>'}
   </section>`;
-  const start = () => {
-    const qs = l.quiz.filter(q => !q.speak).map(q => {
-      if (q.build) { const s = SENT[q.build]; return { prompt: `<p>Put the words in order to say:</p><p class="q-big">“${esc(s.en)}”</p><p class="muted" lang="hi">${esc(s.hi)}</p>`, order: { words: plain(s.g).split(/\s+/) }, explain: sentenceCard(s, { details: false }) }; }
-      const opts = q.o.map((o, k) => ({ html: richG(o), ok: k === q.a }));
-      if (q.listen) return { prompt: '<p>Listen. What does it mean?</p>', say: q.listen, options: shuffle(opts), explain: `${gi(q.listen)} = ${esc(q.o[q.a])}` };
-      return { prompt: `<p>${richG(q.q)}</p>`, options: shuffle(opts), explain: q.why ? richG(q.why) : '' };
-    });
-    runQuiz($('#gq', el), qs, { onDone: (score, total) => {
-      const pct = Math.round((score / total) * 100);
-      if (pct >= 60) markDone('g:' + l.id, pct);
-      $('#gq', el).innerHTML = `<div class="finish"><div class="finish-ic" aria-hidden="true">${pct >= 60 ? '🌟' : '🌱'}</div><h2>${score} of ${total} right</h2>
-        <p class="muted">${pct >= 60 ? 'Well done!' : 'Read the page again and have another go.'}</p>
-        <div class="row center"><button class="btn" id="gAgain">Try again</button>${nxt ? `<a class="btn primary" href="#/grammar/${nxt.id}">Next page ›</a>` : ''}</div></div>`;
-      $('#gAgain', el).onclick = start;
-    } });
-  };
-  $('#gStart', el).onclick = start;
 }
 
 // ═════════ Translate ═════════
@@ -379,39 +365,139 @@ function translateView(el) {
 
 // ═════════ About and settings ═════════
 function aboutView(el) {
-  const hiVoice = ttsAvailable() && pickVoice('hi');
+  const hiVoice = ttsAvailable() && pickVoice('hi'), nRec = recordingCount(), who = speakerCredit();
   el.innerHTML = `<section class="page reading">
     <h1>About Gaddiverse</h1>
     <p class="lead">A free, simple place to learn Gaddi (गद्दी), the language of the Gaddi people of the Dhauladhar mountains in Himachal Pradesh, India.</p>
     <div class="prose">
       <p>Gaddi is a Western Pahari language, close to Hindi and the other Pahari languages. It is mostly spoken, not written, and many young people now grow up without it. Every person who learns even a few words helps keep it alive.</p>
       <h2>How to learn with this site</h2>
-      <ol><li>Do one lesson a day, in order. Each lesson takes about five minutes.</li><li>Always say the words out loud. Speaking is how a language sticks.</li><li>Use the words with family and friends who speak Gaddi, and ask them how they say things. Gaddi changes a little from valley to valley.</li></ol>
+      <ol><li>Do one lesson a day, in order. Each lesson takes about five minutes.</li><li>Press “Play the lesson” and say every word out loud after the voice. Speaking is how a language sticks.</li><li>Use the words with family and friends who speak Gaddi, and ask them how they say things. Gaddi changes a little from valley to valley.</li></ol>
+      <h2>About the voice</h2>
+      <p>${nRec ? `${nRec} ${nRec === 1 ? 'word or sentence has' : 'words and sentences have'} been recorded by a Gaddi speaker${who ? ` (${esc(who)})` : ''}. They have a green ring around the 🔊 button.` : 'No Gaddi speaker has recorded the words yet.'}
+        Anything not recorded yet is read by your device’s Hindi computer voice. It is close but not true Gaddi, so the site always marks it as an approximate sound.</p>
+      <p><a class="btn" href="#/record">🎙️ Record Gaddi words</a></p>
       <h2>Where the words come from</h2>
-      <p>The words, sentences, numbers and grammar come from <a href="https://doi.org/10.14324/111.9781800089938" rel="noopener">A Grammar of Gaddi</a> by Kumari, Mehta, Nair, Nayak, Roy and Sharma (UCL Press 2026, CC BY-NC 4.0). Hindi meanings and the simple explanations were added for this site.</p>
-      <p>The sound is your device’s Hindi voice reading the Gaddi word, so it is close but not perfect. A Gaddi speaker is always the best teacher.</p>
+      <p>The words, sentences, numbers and grammar come from <a href="https://doi.org/10.14324/111.9781800089938" rel="noopener">A Grammar of Gaddi</a> by Kumari, Mehta, Nair, Nayak, Roy and Sharma (UCL Press 2026, CC BY-NC 4.0). Hindi meanings and the simple explanations were added for this site. The pictures were drawn for this site.</p>
     </div>
     <h2 id="settings">Settings</h2>
     <div class="settings">
-      <label class="set"><span><b>Read words out loud automatically</b><small>When you move to the next word card.</small></span><input type="checkbox" id="sAuto" ${store.get('autoplay', true) ? 'checked' : ''}></label>
-      <label class="set"><span><b>Slow speech</b><small>Speak words more slowly.</small></span><input type="checkbox" id="sSlow" ${store.get('rate', 0.85) < 0.8 ? 'checked' : ''}></label>
+      <label class="set"><span><b>Say each word when it appears</b><small>When you move to the next word card.</small></span><input type="checkbox" id="sAuto" ${store.get('autoplay', true) ? 'checked' : ''}></label>
+      <label class="set"><span><b>Slow speech</b><small>Play words more slowly.</small></span><input type="checkbox" id="sSlow" ${store.get('rate', 0.85) < 0.8 ? 'checked' : ''}></label>
+      <label class="set"><span><b>Use the computer voice when there is no recording</b><small>Turn off to hear only real Gaddi speakers.</small></span><input type="checkbox" id="sTts" ${ttsOn() ? 'checked' : ''}></label>
       <label class="set"><span><b>Show phonetic spelling (IPA)</b><small>For linguists. Shows the exact sounds.</small></span><input type="checkbox" id="sIpa" ${store.get('ipa', false) ? 'checked' : ''}></label>
-      <div class="set"><span><b>Voice</b><small>${hiVoice ? `Using “${esc(hiVoice.name)}”.` : ttsAvailable() ? 'No Hindi voice found on this device, so words are read with an English voice. Add a Hindi voice in your phone or computer settings for better sound.' : 'This browser cannot speak words aloud.'}</small></span>${sayBtn('pɑɳi')}</div>
+      <div class="set"><span><b>Computer voice</b><small>${hiVoice ? `Using “${esc(hiVoice.name)}”.` : ttsAvailable() ? 'No Hindi voice found on this device, so an English voice is used. Add a Hindi voice in your phone or computer settings for a closer sound.' : 'This browser cannot speak words aloud.'}</small></span>${sayBtn('pɑɳi')}</div>
       <div class="set"><span><b>Start over</b><small>Clears your ticks and settings on this device.</small></span><button class="btn" id="sReset">Reset progress</button></div>
     </div>
     <p class="source">Your progress is saved only in this browser. Nothing is sent anywhere.</p>
   </section>`;
   $('#sAuto', el).onchange = e => store.set('autoplay', e.target.checked);
   $('#sSlow', el).onchange = e => store.set('rate', e.target.checked ? 0.65 : 0.85);
+  $('#sTts', el).onchange = e => store.set('tts', e.target.checked);
   $('#sIpa', el).onchange = e => store.set('ipa', e.target.checked);
   $('#sReset', el).onclick = () => { if (confirm('Clear all your progress on this device?')) { store.reset(); route(); } };
 }
+
+// ═════════ Record: Gaddi speakers give the words their voice ═════════
+function recordSets() {
+  const seen = new Set(), add = (list, x) => { const k = plain(x.ipa); if (!seen.has(k)) { seen.add(k); list.push({ ...x, key: k }); } };
+  const lessons = []; STEPS.forEach(st => stepItems(st).forEach(x => add(lessons, x)));
+  const sentences = []; STEPS.forEach(st => (st.sents || []).forEach(n => SENT[n] && add(sentences, { ipa: SENT[n].g, en: SENT[n].en, hi: SENT[n].hi, pic: '💬' })));
+  SENTENCES.forEach(s => add(sentences, { ipa: s.g, en: s.en, hi: s.hi, pic: '💬' }));
+  const numbers = []; CARDINALS.forEach(c => add(numbers, { ipa: c.g, en: String(c.n), hi: hindiDigit(c.n), pic: String(c.n), num: true })); ORDINALS.forEach(o => add(numbers, { ipa: o.g, en: ord(o.n), hi: '', pic: ord(o.n), num: true }));
+  const words = []; LEXICON.slice().sort((a, b) => a.en.localeCompare(b.en)).forEach(e => add(words, { ipa: e.g, en: e.en, hi: e.hi, pic: CATEGORIES[e.cat]?.icon || '•' }));
+  return { lessons: ['Lesson words', lessons], sentences: ['Sentences', sentences], numbers: ['Numbers', numbers], words: ['All other words', words] };
+}
+function recordView(el) {
+  const sets = recordSets();
+  let set = store.get('recSet', 'lessons'), limit = 40, active = null;
+  el.innerHTML = `<section class="page">
+    <a class="back" href="#/about">‹ About</a>
+    <div class="rec-head"><div>
+      <h1>Record Gaddi</h1>
+      <p class="lead">This page is for people who speak Gaddi. Record the words in your own voice, so that everyone who learns here hears real Gaddi instead of a computer.</p>
+    </div><img class="rec-art" src="img/unit5.svg" alt="" width="600" height="340"></div>
+    <ol class="rec-steps">
+      <li><b>Find a quiet place.</b> Hold the phone or sit near the computer.</li>
+      <li><b>Tap ● Record, say the word once, clearly, the way you would at home,</b> then tap ■ Stop. Tap ▶ to check it. Record again if you like.</li>
+      <li><b>When you are done, tap “Download recordings”</b> and send the file to the people who run this site. Your recordings also play in the lessons on this device straight away.</li>
+    </ol>
+    ${canRecord() ? '' : '<p class="banner">This browser cannot record sound. Try Chrome, Edge, Firefox or Safari on a phone or computer.</p>'}
+    <label class="field"><span>Your name and village, to thank you on the site (optional)</span><input id="who" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Kamla Devi, Bharmour"></label>
+    <div class="chips">${Object.entries(sets).map(([k, [t, l]]) => `<button class="chip" data-set="${k}">${t} <small>${l.length}</small></button>`).join('')}</div>
+    <p class="muted small" id="recCount"></p>
+    <ul class="rlist" id="rlist"></ul>
+    <div class="row center"><button class="btn" id="rMore" hidden>Show more</button></div>
+    <div class="rec-bar"><span id="recTotal"></span><button class="btn primary" id="dl">⬇ Download recordings</button></div>
+    <p class="source">The download is a .zip with an <code>audio</code> folder. To publish it, unzip it into the site’s main folder (next to <code>index.html</code>) and push. See DEPLOY.md.</p>
+  </section>`;
+  const who = $('#who', el); who.value = store.get('recSpeaker', '');
+  who.oninput = () => store.set('recSpeaker', who.value.trim());
+  const row = x => { const mine = localKeys().has(x.key), pub = !!publishedRecordings()[x.key];
+    return `<li class="rrow ${mine || pub ? 'has' : ''}" data-k="${esc(x.key)}">
+      <span class="rr-pic ${x.num ? 'num' : ''}" aria-hidden="true">${esc(x.pic)}</span>
+      <span class="rr-t"><span class="rr-d" lang="hi">${esc(deva(x.ipa))}</span><span class="rr-r">${esc(rom(x.ipa))}</span><span class="rr-m">${esc(x.en)}${x.hi ? ` · <span lang="hi">${esc(x.hi)}</span>` : ''}</span></span>
+      <span class="rr-st">${mine ? '✓ Recorded here' : pub ? '✓ On the site' : ''}</span>
+      <span class="rr-b"><button class="btn rec-btn" data-act="rec">${mine ? '● Record again' : '● Record'}</button><button class="btn" data-act="play" ${mine || pub ? '' : 'disabled'} aria-label="Play">▶</button>${mine ? '<button class="btn" data-act="del" aria-label="Delete my recording">✕</button>' : ''}</span>
+    </li>`; };
+  const totals = () => {
+    const n = localKeys().size, list = sets[set][1], done = list.filter(x => localKeys().has(x.key) || publishedRecordings()[x.key]).length;
+    $('#recCount', el).textContent = `${done} of ${list.length} recorded`;
+    $('#recTotal', el).textContent = n ? `${n} recorded on this device` : 'Nothing recorded on this device yet';
+    $('#dl', el).disabled = !n;
+  };
+  const draw = () => {
+    $$('[data-set]', el).forEach(b => b.classList.toggle('on', b.dataset.set === set));
+    const [, list] = sets[set];
+    $('#rlist', el).innerHTML = list.slice(0, limit).map(row).join('');
+    $('#rMore', el).hidden = list.length <= limit;
+    totals();
+  };
+  const redrawRow = key => { const li = $(`.rrow[data-k="${CSS.escape(key)}"]`, el), x = sets[set][1].find(i => i.key === key); if (li && x) li.outerHTML = row(x); totals(); };
+  // Stop the clip being recorded, save it, and play it back.
+  const finish = async () => {
+    if (!active) return;
+    const a = active; active = null;
+    const b = $(`.rrow[data-k="${CSS.escape(a.key)}"] [data-act="rec"]`, el);
+    if (b) { b.disabled = true; b.textContent = 'Saving…'; }
+    try { const wav = await a.rec.stop(); await saveClip(a.key, wav); redrawRow(a.key); say(a.key); }
+    catch { if (b) { b.textContent = 'Could not save. Try again'; b.disabled = false; b.classList.remove('on'); } }
+  };
+  $$('[data-set]', el).forEach(b => b.onclick = async () => { await finish(); set = b.dataset.set; store.set('recSet', set); limit = 40; draw(); });
+  $('#rMore', el).onclick = async () => { await finish(); limit += 40; draw(); };
+  $('#rlist', el).onclick = async e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const key = b.closest('.rrow').dataset.k;
+    if (b.dataset.act === 'play') { say(key); return; }
+    if (b.dataset.act === 'del') { if (confirm('Delete your recording of this word?')) { await deleteClip(key); redrawRow(key); } return; }
+    if (active) { const same = active.key === key; await finish(); if (same) return; }
+    stopSpeaking();
+    try {
+      const rec = await startRecording(12000);
+      active = { key, rec };
+      b.textContent = '■ Stop'; b.classList.add('on');
+      rec.auto.then(() => { if (active && active.rec === rec) finish(); });
+    } catch { alert('The microphone is not available. Please allow microphone access for this site and try again.'); }
+  };
+  $('#dl', el).onclick = async () => {
+    const btn = $('#dl', el); btn.disabled = true; btn.textContent = 'Preparing…';
+    const mine = store.get('recSpeaker', ''), pub = speakerCredit();
+    const credit = [pub, mine].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join('; ');
+    const blob = await exportZip(publishedRecordings(), credit);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'gaddi-recordings.zip'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    btn.textContent = '⬇ Download recordings'; btn.disabled = false;
+  };
+  draw();
+}
+
 function moreView(el) {
   el.innerHTML = `<section class="page"><h1>More</h1>
     <div class="cards">
       <a href="#/grammar"><b>📘 Grammar guide</b><span>How Gaddi works, explained in detail.</span></a>
       <a href="#/translate"><b>🔁 Translate</b><span>From English, Hindi or Pahadi to Gaddi.</span></a>
       <a href="#/numbers"><b>🔢 Numbers</b><span>Count from 1 to 100 and beyond.</span></a>
+      <a href="#/record"><b>🎙️ Record Gaddi</b><span>For Gaddi speakers: give the words your voice.</span></a>
       <a href="#/about"><b>ℹ️ About and settings</b><span>Where the words come from, voice and speed.</span></a>
     </div></section>`;
 }
@@ -425,4 +511,4 @@ document.addEventListener('keydown', e => {
 
 installSay();
 addEventListener('hashchange', route);
-route();
+Promise.all([loadRecordings(), loadLocalKeys()]).finally(route);

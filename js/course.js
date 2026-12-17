@@ -1,5 +1,5 @@
 // The step-by-step course: taught the way children learn a first language.
-// Look at a picture, hear the word, say it, then check yourself.
+// Look at a picture, hear the word, say it out loud, then see it in real sentences. No tests.
 // Every word is a key into LEXICON (IPA, from "A Grammar of Gaddi", UCL Press 2026); every sentence is a
 // numbered example from the same book (SENTENCES). Numbers come from its Appendix III (CARDINALS).
 // Item formats:  words: [['ipa', 'emoji'], …]   nums: [1, 2, …]   sents: [example numbers]

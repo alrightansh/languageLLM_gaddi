@@ -23,6 +23,17 @@
 
 No DNS change is needed for any of these.
 
+## Publishing Gaddi voice recordings
+
+1. A Gaddi speaker opens https://gaddiverse.alrightansh.com/#/record, records words, taps "Download recordings" and
+   sends you `gaddi-recordings.zip`.
+2. Unzip it into the repo root (it holds `audio/manifest.json` and `audio/w/*.wav`; let it replace the manifest).
+   The manifest in the zip already includes everything published before.
+3. Commit and push. Recorded words get a green ring and play the speaker's voice for everyone.
+
+Zips from two speakers at once: copy every `.wav` from both into `audio/w/`, and combine the `"files"` lists of both
+`manifest.json` files into one (file names never clash; the same word recorded twice keeps whichever you list last).
+
 ## Day to day
 
 - Publish: push to the Pages branch.
