@@ -19,7 +19,12 @@
 
 1. **Move production to `main`.** Merge this branch into `main`, then in GitHub → repo Settings → Pages → Source,
    choose `main` / root. The site stays at the same address. No DNS change.
-2. **Enforce HTTPS** (if not already on): GitHub → Settings → Pages → tick "Enforce HTTPS".
+2. **Enforce HTTPS**: GitHub → repo Settings → Pages → tick "Enforce HTTPS". If the box is greyed out, GitHub has
+   not issued the certificate for `gaddiverse.alrightansh.com` yet: wait up to an hour; if it still won't tick,
+   clear the custom domain box, save, type `gaddiverse.alrightansh.com` again and save, then wait. If the page there
+   mentions a CAA error, `alrightansh.com` needs a CAA record allowing `letsencrypt.org` (or no CAA records).
+   The site works over plain http meanwhile (Dec 2026: the CSP used to have `upgrade-insecure-requests`, which
+   broke every style and script on http while https had no certificate; it was removed).
 3. **Link it from the portfolio**: add a link to `https://gaddiverse.alrightansh.com` on `alrightansh.com`.
 
 No DNS change is needed for any of these.

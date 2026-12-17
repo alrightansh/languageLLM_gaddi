@@ -20,7 +20,9 @@ owner asked for plain lessons instead; all of that was removed (see git history 
 - Portfolio (`alrightansh/portfolio`, Astro on Cloudflare Workers, `alrightansh.com`) is separate and untouched.
 - GitHub Pages can't set headers, so the strict CSP is a `<meta http-equiv>` in `index.html` and `404.html`
   (`default-src 'none'`, `'self'` for scripts/styles/images/fetch, `media-src 'self' blob:` for recordings).
-  `.nojekyll` turns off Jekyll.
+  `.nojekyll` turns off Jekyll. Keep `upgrade-insecure-requests` OUT of the CSP: when the page is opened over http
+  and https isn't working, it sends every CSS/JS request to https and the site shows as bare HTML (happened
+  17 Dec 2026 on iPhone Safari). Everything is same-origin, so it adds nothing.
 - CSP rule for code: **no inline `<script>`, no `style="…"` attributes** in HTML or generated markup. Widths are set
   from JS (`paintBars()` reads `data-w`; parallax sets `el.style.transform`, which CSP allows). Nothing loads from
   other hosts: fonts are self-hosted in `fonts/`.
