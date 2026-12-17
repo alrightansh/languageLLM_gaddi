@@ -483,7 +483,7 @@ export const CATEGORIES = {
   pronoun: { en: 'Pronouns', hi: 'सर्वनाम', icon: '🙋' },
   question: { en: 'Questions', hi: 'प्रश्न', icon: '❓' },
   grammar: { en: 'Grammar words', hi: 'व्याकरण', icon: '🔗' },
-  time: { en: 'Time', hi: 'समय', icon: '🕯️' },
+  time: { en: 'Time', hi: 'समय', icon: '🕰️' },
   place: { en: 'Places & directions', hi: 'जगह और दिशा', icon: '🧭' },
   number: { en: 'Numbers', hi: 'संख्या', icon: '🔢' },
   culture: { en: 'Culture & dress', hi: 'संस्कृति', icon: '🪔' },
